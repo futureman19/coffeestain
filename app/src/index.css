@@ -33,6 +33,7 @@
   --accent: light-dark(var(--caramel-600), var(--caramel-400));
   --accent-strong: light-dark(#8a5316, var(--caramel-500));
   --green: light-dark(var(--stain-green-deep), var(--stain-green));
+  --red: light-dark(#b3402a, #e07a5f);
   --glow: light-dark(rgba(165, 100, 29, 0.14), rgba(208, 140, 52, 0.16));
 
   /* type */

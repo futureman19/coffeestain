@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BridgeHost } from './bridge/host';
 import SlotFrame from './shell/SlotFrame';
+import Console, { ClaimBanner } from './console/Console';
 
 const REPO = 'https://github.com/futureman19/coffeestain';
 
@@ -94,6 +95,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <ClaimBanner />
       {/* ---------- nav ---------- */}
       <nav className="nav-blur sticky top-0 z-50">
         <div className="container-page flex h-16 items-center justify-between gap-4">
@@ -105,6 +107,7 @@ export default function App() {
           </a>
           <div className="hidden items-center gap-6 text-sm text-[var(--text-muted)] sm:flex">
             <a className="no-underline hover:text-[var(--accent)]" href="#shipyard">The shipyard</a>
+            <a className="no-underline hover:text-[var(--accent)]" href="#console">Console</a>
             <a className="no-underline hover:text-[var(--accent)]" href="#tiers">Donate</a>
             <a className="no-underline hover:text-[var(--accent)]" href="#proof">Live proof</a>
           </div>
@@ -228,6 +231,23 @@ export default function App() {
               the machine stains in its own name, on your behalf.
             </Tier>
           </div>
+        </div>
+      </section>
+
+      {/* ---------- paste console ---------- */}
+      <section id="console" className="section border-t border-[var(--border)]">
+        <div className="container-page">
+          <div className="reveal mb-10 max-w-2xl">
+            <span className="eyebrow">Paste console · Normie tier</span>
+            <h2 className="h-display mt-4 text-[clamp(1.9rem,1.4rem+2vw,3rem)]">Two pastes from a stain</h2>
+            <p className="lede mt-4">
+              No install, no account, no API key. Claim a batch, paste the prompt into your chat AI,
+              paste the reply back. The console validates every <span className="font-mono text-xs">&lt;stain&nbsp;id&gt;</span>{' '}
+              block against the live queue and hands you a claim link — save it, and the stain finds
+              its handle when you register one.
+            </p>
+          </div>
+          <Console />
         </div>
       </section>
 
