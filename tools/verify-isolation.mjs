@@ -2,6 +2,7 @@
 // and asserts the probe widget's bridge logs show containment (no ESCAPED,
 // no FORGED message accepted by the shell).
 const PORT = 9333;
+const SHELL_URL = process.env.SHELL_URL || 'http://localhost:5173';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function getWsUrl() {
@@ -40,7 +41,7 @@ async function main() {
   const { result } = await new Promise((resolve) => {
     const mid = ++id;
     pending.set(mid, resolve);
-    ws.send(JSON.stringify({ id: mid, method: 'Target.createTarget', params: { url: 'http://localhost:5173' } }));
+    ws.send(JSON.stringify({ id: mid, method: 'Target.createTarget', params: { url: SHELL_URL } }));
   });
   const targetId = result.targetId;
   const attached = await send('Target.attachToTarget', { targetId, flatten: true });
