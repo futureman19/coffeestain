@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { font-family: system-ui, sans-serif; background: #171009; color: #f3e9dc; margin: 0; padding: 16px; }
+  .ring { width: 56px; height: 56px; border-radius: 50%; border: 7px solid rgba(200,132,42,.85); margin-bottom: 12px; }
+  button { background: #221810; color: #f3e9dc; border: 1px solid #4a3520; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-size: 13px; }
+  button:hover { border-color: #c8842a; }
+  #status { font-size: 12px; color: #b8a68e; margin-top: 10px; min-height: 16px; }
+</style>
+</head>
+<body>
+  <div class="ring"></div>
+  <h3 style="margin:0 0 8px">Demo Widget</h3>
+  <button id="save">save state</button>
+  <button id="load">load state</button>
+  <button id="ping">log to shell</button>
+  <div id="status">waiting for theme…</div>
+  <script src="/sdk.js"></script>
+  <script>
+    let clicks = 0;
+    const status = document.getElementById('status');
+    __stain.onTheme((t) => {
+      status.textContent = 'theme received: ' + t.theme;
+      __stain.log('info', 'theme handshake OK: ' + t.theme);
+      document.body.style.background = t.theme === 'light' ? '#f3e9dc' : '#171009';
+      document.body.style.color = t.theme === 'light' ? '#221810' : '#f3e9dc';
+    });
+    __stain.onState((s) => {
+      status.textContent = s ? ('loaded state, clicks=' + s.clicks) : 'no saved state yet';
+    });
+    document.getElementById('save').onclick = () => {
+      __stain.saveState({ clicks });
+      status.textContent = 'state saved (clicks=' + clicks + ')';
+    };
+    document.getElementById('load').onclick = () => __stain.loadState();
+    document.getElementById('ping').onclick = () => {
+      clicks++;
+      __stain.log('info', 'ping #' + clicks + ' from demo widget');
+      status.textContent = 'logged ping #' + clicks;
+    };
+  </script>
+</body>
+</html>
