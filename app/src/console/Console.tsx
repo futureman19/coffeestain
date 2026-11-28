@@ -20,6 +20,9 @@ interface SubmitResult {
   ticket_id: string;
   ok: boolean;
   claim_token?: string;
+  pr_number?: number;
+  pr_url?: string;
+  pr_error?: string;
   error?: string;
 }
 
@@ -275,6 +278,11 @@ export default function Console() {
                 {r.ok ? (
                   <span style={{ color: 'var(--green)' }}>
                     ✓ {r.ticket_id} accepted
+                    {r.pr_url ? (
+                      <> · <a href={r.pr_url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>PR #{r.pr_number} ↗</a></>
+                    ) : r.pr_error ? (
+                      <span className="text-[var(--text-muted)]"> · saved; PR deferred ({r.pr_error.slice(0, 60)})</span>
+                    ) : null}
                     {r.claim_token && (
                       <span className="mt-1 flex flex-wrap items-center gap-2 text-[var(--text-muted)]">
                         claim link (save it — this is how the stain finds its handle later):

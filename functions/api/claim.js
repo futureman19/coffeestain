@@ -8,7 +8,8 @@ export async function onRequest({ request, env }) {
   if (rateLimited(`claim:${ip}`, 60, 60_000)) return json({ error: 'rate limited' }, { status: 429 });
 
   const token = new URL(request.url).searchParams.get('token') || '';
-  if (!/^[0-9a-fA-F-]{36}$/.test(token)) return json({ error: 'token must be a uuid' }, { status: 400 });
+  if (!token) return json({ error: 'missing token parameter' }, { status: 400 });
+  if (!/^[0-9a-fA-F-]{36}$/.test(token)) return json({ error: `token must be a uuid (got ${token.length} chars)` }, { status: 400 });
 
   try {
     const rows = await sb(env, `submissions?claim_token=eq.${token}&select=id,ticket_id,status,created_at,pr_number`);

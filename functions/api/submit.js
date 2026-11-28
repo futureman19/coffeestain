@@ -2,6 +2,7 @@
 // Body: { stain_text, model_name?, summary? }. Authoritative parse + validation;
 // one submissions row per <stain id> block; matched tickets move to 'submitted'.
 import { sb, json, parseEnvelope, rateLimited, MAX_ENVELOPE_BYTES, MAX_STAIN_BYTES } from '../lib/stain.mjs';
+import { openStainPR } from '../lib/github.mjs';
 
 export async function onRequest({ request, env }) {
   if (request.method !== 'POST') return json({ error: 'POST only' }, { status: 405 });
@@ -20,7 +21,7 @@ export async function onRequest({ request, env }) {
 
     // validate ids against live ticket state
     const ids = [...new Set(blocks.map((b) => b.id))];
-    const tickets = await sb(env, `tickets?id=in.(${ids.join(',')})&select=id,status,app_id`);
+    const tickets = await sb(env, `tickets?id=in.(${ids.join(',')})&select=id,status,app_id,slot_path`);
     const byId = new Map((tickets || []).map((t) => [t.id, t]));
 
     const results = [];
@@ -48,7 +49,32 @@ export async function onRequest({ request, env }) {
       const row = inserted?.[0];
       if (!row) { results.push({ ticket_id: block.id, ok: false, error: 'insert failed' }); continue; }
       await sb(env, `tickets?id=eq.${block.id}&status=in.(open,claimed)`, { method: 'PATCH', body: { status: 'submitted' } });
-      results.push({ ticket_id: block.id, ok: true, submission_id: row.id, claim_token: row.claim_token });
+
+      // Task 1.5: bot opens the PR (best-effort; submission is already durable)
+      const out = { ticket_id: block.id, ok: true, submission_id: row.id, claim_token: row.claim_token };
+      try {
+        const pr = await openStainPR(env, {
+          ticketId: block.id,
+          slotPath: ticket.slot_path,
+          content: block.body,
+          submissionId: row.id,
+          modelName: typeof payload.model_name === 'string' ? payload.model_name : null,
+          batchId: typeof payload.batch_id === 'string' ? payload.batch_id : null,
+        });
+        await sb(env, `submissions?id=eq.${row.id}`, {
+          method: 'PATCH',
+          body: { status: 'pr_opened', pr_number: pr.number, qa_results: { pr_url: pr.url, branch: pr.branch } },
+        });
+        out.pr_number = pr.number;
+        out.pr_url = pr.url;
+      } catch (prErr) {
+        await sb(env, `submissions?id=eq.${row.id}`, {
+          method: 'PATCH',
+          body: { qa_results: { pr_error: String(prErr.message || prErr).slice(0, 300) } },
+        });
+        out.pr_error = String(prErr.message || prErr).slice(0, 200);
+      }
+      results.push(out);
     }
 
     return json({ ok: results.some((r) => r.ok), sentinel, results });
