@@ -39,21 +39,26 @@ export default function SlotFrame({ slotPath, host, title }: Props) {
   }, [slotPath, host]);
 
   return (
-    <div className="rounded-xl border border-[#4a3520] bg-[#221810] p-3">
-      <div className="mb-2 flex items-center justify-between">
-        <span className="font-mono text-xs text-[#b8a68e]">{title ?? slotPath}</span>
-        <span className="font-mono text-[10px] text-[#7fb069]">sandbox: allow-scripts · opaque origin</span>
+    <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_10px_40px_-24px_var(--glow)]">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5">
+        <span className="flex items-center gap-2 font-mono text-xs text-[var(--text)]">
+          <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-[var(--green)]" aria-hidden />
+          {title ?? slotPath}
+        </span>
+        <span className="hidden font-mono text-[10px] whitespace-nowrap text-[var(--green)] sm:inline">
+          sandbox: allow-scripts · opaque origin
+        </span>
       </div>
       <iframe
         ref={ref}
         title={title ?? slotPath}
         sandbox="allow-scripts"
-        className="h-56 w-full rounded-lg border-0 bg-[#171009]"
+        className="block h-64 w-full border-0 bg-[var(--coffee-900)]"
       />
       {log.length > 0 && (
-        <div className="mt-2 space-y-0.5">
+        <div className="space-y-0.5 border-t border-[var(--border)] bg-[var(--bg-deep)] px-4 py-3">
           {log.map((l, i) => (
-            <div key={i} className="font-mono text-[11px] text-[#b8a68e]">{l}</div>
+            <div key={i} className="font-mono text-[11px] leading-relaxed text-[var(--text-muted)]">{l}</div>
           ))}
         </div>
       )}

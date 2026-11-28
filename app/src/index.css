@@ -1,6 +1,285 @@
 @import "tailwindcss";
 
+/* ============ Design tokens ============ */
+:root {
+  color-scheme: light dark;
+
+  /* tier 1 — literals */
+  --coffee-950: #0c0704;
+  --coffee-900: #120c07;
+  --coffee-850: #1a120a;
+  --coffee-800: #221810;
+  --coffee-700: #2e2115;
+  --coffee-600: #3d2c1a;
+  --cream-50: #fdf9f3;
+  --cream-100: #f6efe6;
+  --cream-200: #ece0d0;
+  --cream-300: #ddccb6;
+  --cream-400: #bda88d;
+  --caramel-400: #e0a54f;
+  --caramel-500: #d08c34;
+  --caramel-600: #a5641d;
+  --stain-green: #7fb069;
+  --stain-green-deep: #4f8a3d;
+
+  /* tier 2 — semantic, auto-theming */
+  --bg: light-dark(var(--cream-100), var(--coffee-900));
+  --bg-deep: light-dark(var(--cream-200), var(--coffee-950));
+  --surface: light-dark(var(--cream-50), var(--coffee-800));
+  --surface-2: light-dark(#fff, var(--coffee-700));
+  --border: light-dark(var(--cream-300), var(--coffee-600));
+  --text: light-dark(#2a1d10, #f4ece1);
+  --text-muted: light-dark(#6f5b45, var(--cream-400));
+  --accent: light-dark(var(--caramel-600), var(--caramel-400));
+  --accent-strong: light-dark(#8a5316, var(--caramel-500));
+  --green: light-dark(var(--stain-green-deep), var(--stain-green));
+  --glow: light-dark(rgba(165, 100, 29, 0.14), rgba(208, 140, 52, 0.16));
+
+  /* type */
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  accent-color: var(--accent);
+  scrollbar-color: var(--border) transparent;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   margin: 0;
-  background: #171009;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-synthesis-weight: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--coffee-950);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* ============ Layout primitives ============ */
+.container-page {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+
+.section {
+  padding-block: clamp(4rem, 10vw, 7.5rem);
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.eyebrow::before {
+  content: "";
+  width: 1.75rem;
+  height: 1px;
+  background: currentColor;
+}
+
+.h-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-weight: 650;
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  margin: 0;
+}
+
+.lede {
+  color: var(--text-muted);
+  font-size: clamp(1.02rem, 1rem + 0.4vw, 1.2rem);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+/* ============ Components ============ */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  corner-shape: squircle;
+  padding: 1.5rem;
+  transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.card-hover:hover {
+  border-color: var(--accent);
+  transform: translateY(-3px);
+  box-shadow: 0 14px 40px -18px var(--glow), 0 0 0 1px var(--glow);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  padding: 0.7rem 1.4rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  color: #fff8ec;
+  box-shadow: 0 8px 24px -10px var(--glow);
+}
+
+.btn-primary:hover {
+  filter: brightness(1.07);
+}
+
+.btn-ghost {
+  border-color: var(--border);
+  color: var(--text);
+  background: transparent;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn-sm {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.8rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.nav-blur {
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  background: color-mix(in oklab, var(--bg) 78%, transparent);
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 55%, transparent);
+}
+
+.grad-text {
+  background: linear-gradient(120deg, var(--accent) 10%, var(--green) 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* hero ambient glow */
+.hero-glow {
+  position: absolute;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  top: -18rem;
+  width: min(58rem, 120vw);
+  height: 38rem;
+  pointer-events: none;
+  background:
+    radial-gradient(closest-side ellipse at 38% 42%, var(--glow), transparent 72%),
+    radial-gradient(closest-side ellipse at 66% 58%, color-mix(in oklab, var(--green) 12%, transparent), transparent 70%);
+  filter: blur(8px);
+  z-index: 0;
+}
+
+/* coffee-ring stain (pure CSS, layered on the hero art) */
+.stain-ring {
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 30%, transparent 52%, color-mix(in oklab, var(--accent) 34%, transparent) 53%, transparent 62%),
+    radial-gradient(circle at 62% 70%, transparent 44%, color-mix(in oklab, var(--accent) 22%, transparent) 45%, transparent 58%);
+  filter: blur(0.4px);
+}
+
+/* ============ Motion ============ */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+@keyframes steam {
+  0% { transform: translateY(0) scaleX(1); opacity: 0; }
+  18% { opacity: 0.5; }
+  100% { transform: translateY(-5.5rem) scaleX(1.5); opacity: 0; }
+}
+
+@keyframes spin-slow {
+  to { transform: rotate(360deg); }
+}
+
+.hero-rise > * {
+  animation: rise-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.hero-rise > *:nth-child(1) { animation-delay: 0.05s; }
+.hero-rise > *:nth-child(2) { animation-delay: 0.15s; }
+.hero-rise > *:nth-child(3) { animation-delay: 0.25s; }
+.hero-rise > *:nth-child(4) { animation-delay: 0.35s; }
+.hero-rise > *:nth-child(5) { animation-delay: 0.45s; }
+
+.steam-wisp {
+  animation: steam 4.2s ease-in-out infinite;
+}
+
+.slow-spin {
+  animation: spin-slow 90s linear infinite;
+}
+
+/* Scroll-entry reveals: native scroll-driven animation where supported.
+   Decorative → progressive enhancement, content is visible without it. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .reveal {
+      animation: rise-in auto linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .hero-rise > *,
+  .steam-wisp,
+  .slow-spin {
+    animation: none;
+  }
 }
