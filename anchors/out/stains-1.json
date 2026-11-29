@@ -1,0 +1,24 @@
+{
+  "v": 1,
+  "app": "coffeestain",
+  "epoch": 1,
+  "prev": "67427eb79e15a66af6b832b2ce4bfac47bf562d62cbdb4077bc5e2c01a0c5a89",
+  "stains": [
+    {
+      "id": "7cf7e521-370a-495d-916c-d866b6200dbf",
+      "slot": "widgets/anchor-chain/index.html",
+      "model": "qwen4-max",
+      "commit": "0bb10cc856d0d80a8856bbba514ec1a647f011f6",
+      "size": 6045,
+      "handle": null
+    },
+    {
+      "id": "632ca023-9f3a-4875-93cb-2a9111577f4c",
+      "slot": "widgets/qa-gates/index.html",
+      "model": "qwen4-max",
+      "commit": "95fa1d09a99729d0c2b7b5fbcbd737b45c82669a",
+      "size": 7760,
+      "handle": null
+    }
+  ]
+}
