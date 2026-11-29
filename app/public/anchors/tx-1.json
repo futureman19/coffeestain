@@ -1,0 +1,60 @@
+{
+  "txid": "a8f0694f5f5804cb51005af618a3cb784a7ff6ab070725c5f73e8d9d871f3727",
+  "hash": "a8f0694f5f5804cb51005af618a3cb784a7ff6ab070725c5f73e8d9d871f3727",
+  "version": 1,
+  "size": 242,
+  "locktime": 0,
+  "vin": [
+    {
+      "coinbase": "",
+      "txid": "29f814841b53f092974bb0153cc50bf59fd5b0a4c0ea8146934eeeea04f3ed05",
+      "vout": 1,
+      "scriptSig": {
+        "asm": "304402205836ebce2efb3b58cd5f82bd16f079da73327d725912ab5eb9eb5a918d6eef4a022072beba637ac6d751542243a4f4b06f84b87d5a05774306a3b2e4e6ee1bcc175a[ALL|FORKID] 025b0b03ea56b41c830b864d2e932ce2fdc18122ab7283c04041dc2498b308b8b4",
+        "hex": "47304402205836ebce2efb3b58cd5f82bd16f079da73327d725912ab5eb9eb5a918d6eef4a022072beba637ac6d751542243a4f4b06f84b87d5a05774306a3b2e4e6ee1bcc175a4121025b0b03ea56b41c830b864d2e932ce2fdc18122ab7283c04041dc2498b308b8b4"
+      },
+      "sequence": 4294967295
+    }
+  ],
+  "vout": [
+    {
+      "value": 0,
+      "n": 0,
+      "scriptPubKey": {
+        "asm": "0 OP_RETURN 827216707 49 0fb2097f74d7171ed7242d15e290a6a14b69c0f93630f12dacaa8fdc15ac113b",
+        "hex": "006a0443534e310131200fb2097f74d7171ed7242d15e290a6a14b69c0f93630f12dacaa8fdc15ac113b",
+        "type": "nulldata",
+        "opReturn": {
+          "type": "OP_RETURN",
+          "action": "",
+          "text": "",
+          "parts": [
+            "CSN1",
+            "1",
+            "\u000f�\tt�\u0017\u001e�$-\u0015␦�Ki��60�-����\u0015�\u0011;"
+          ]
+        },
+        "isTruncated": false
+      }
+    },
+    {
+      "value": 0.00004738,
+      "n": 1,
+      "scriptPubKey": {
+        "asm": "OP_DUP OP_HASH160 28630709672ea489ebe2004215316c22e10f49a5 OP_EQUALVERIFY OP_CHECKSIG",
+        "hex": "76a91428630709672ea489ebe2004215316c22e10f49a588ac",
+        "reqSigs": 1,
+        "type": "pubkeyhash",
+        "addresses": [
+          "14gYfDyNWMRtPVHseaQH1iSp55PmjvPQNQ"
+        ],
+        "isTruncated": false
+      }
+    }
+  ],
+  "blockhash": "00000000000000001526c8124aef2a2ac3b758f386391827c9f7d65d357ed472",
+  "confirmations": 3,
+  "time": 1795945069,
+  "blocktime": 1795945069,
+  "blockheight": 977605
+}

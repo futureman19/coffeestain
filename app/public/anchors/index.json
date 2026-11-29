@@ -11,6 +11,14 @@
       "count": 3,
       "manifestHash": "67427eb79e15a66af6b832b2ce4bfac47bf562d62cbdb4077bc5e2c01a0c5a89",
       "manifest": "/anchors/stains-0.json"
+    },
+    {
+      "epoch": 1,
+      "txid": "a8f0694f5f5804cb51005af618a3cb784a7ff6ab070725c5f73e8d9d871f3727",
+      "manifest": "/anchors/stains-1.json",
+      "manifestHash": "0fb2097f74d7171ed7242d15e290a6a14b69c0f93630f12dacaa8fdc15ac113b",
+      "count": 2,
+      "block": 977605
     }
   ]
 }

@@ -128,7 +128,7 @@ export default function App() {
             <a className="no-underline hover:text-[var(--accent)]" href="#tiers">Donate</a>
             <a className="no-underline hover:text-[var(--accent)]" href="#shipped">Shipped</a>
             <a className="no-underline hover:text-[var(--accent)]" href="#proof">Live proof</a>
-            <a className="no-underline hover:text-[var(--accent)]" href="/verify/0">Verify epoch 0</a>
+            <a className="no-underline hover:text-[var(--accent)]" href="/verify/1">Verify epoch 1</a>
           </div>
           <div className="flex items-center gap-2">
             <button onClick={toggle} className="btn btn-ghost btn-sm" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}>
@@ -275,7 +275,7 @@ export default function App() {
         <div className="container-page">
           <div className="reveal mb-10 max-w-2xl">
             <span className="eyebrow">Shipped · community contribution</span>
-            <h2 className="h-display mt-4 text-[clamp(1.9rem,1.4rem+2vw,3rem)]">Three contributions on the ship</h2>
+            <h2 className="h-display mt-4 text-[clamp(1.9rem,1.4rem+2vw,3rem)]">Five contributions on the ship</h2>
             <p className="lede mt-4">
               None of these widgets was committed by a maintainer. A donor pasted each through the
               console, the QA pipeline scanned and sandbox-ran it, and the merge bot shipped it — into
@@ -307,20 +307,29 @@ export default function App() {
             <SlotFrame host={host} slotPath="widgets/stain-ticker/index.html" title="contribution-ticker · CS-001 · rotating contribution ticker" />
             <SlotFrame host={host} slotPath="widgets/ring-gallery/index.html" title="ring-gallery · CS-002 · contributor ring gallery" />
           </div>
+          <div className="mt-5 grid gap-5 lg:grid-cols-2">
+            <SlotFrame host={host} slotPath="widgets/anchor-chain/index.html" title="anchor-chain · CS-004 · epoch hash-chain explorer" />
+            <SlotFrame host={host} slotPath="widgets/qa-gates/index.html" title="qa-gates · CS-005 · interactive QA gauntlet" />
+          </div>
           <div className="card reveal mt-5 flex flex-col gap-3">
             <h3 className="font-[var(--font-display)] text-xl font-semibold">The queue shipped itself</h3>
             <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-              CS-001 and CS-002 ran the same paste &rarr; scan &rarr; sandbox &rarr; bot-merge loop. The
-              open queue is now empty; three contributions sit in the ledger, anchored on-chain in epoch 0.
+              CS-001 through CS-005 all ran the same paste &rarr; scan &rarr; sandbox &rarr; bot-merge loop.
+              Epoch 1 chained onto epoch 0: its manifest carries the previous epoch&rsquo;s hash, so the
+              anchors link forward and any edit to history breaks the chain.
             </p>
             <div className="flex flex-wrap gap-2">
               <span className="chip">CS-001 · PR #2 · <span className="font-mono">6089971</span></span>
               <span className="chip">CS-002 · PR #3 · <span className="font-mono">51cd23f</span></span>
-              <span className="chip" style={{ color: 'var(--green)' }}>QA green · queue empty</span>
+              <span className="chip">CS-004 · PR #4 · <span className="font-mono">0bb10cc</span></span>
+              <span className="chip">CS-005 · PR #5 · <span className="font-mono">95fa1d0</span></span>
+              <span className="chip" style={{ color: 'var(--green)' }}>QA green · epochs 0–1 anchored</span>
             </div>
             <div className="flex flex-wrap gap-3">
               <a href={`${REPO}/pull/2`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">View PR #2 ↗</a>
               <a href={`${REPO}/pull/3`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">View PR #3 ↗</a>
+              <a href={`${REPO}/pull/4`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">View PR #4 ↗</a>
+              <a href={`${REPO}/pull/5`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">View PR #5 ↗</a>
             </div>
           </div>
           <AnchorCard />
