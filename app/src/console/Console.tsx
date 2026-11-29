@@ -267,7 +267,7 @@ export default function Console() {
             </>
           )}
           <button onClick={submit} disabled={submitting || !paste.trim()} className="btn btn-primary btn-sm ml-auto">
-            {submitting ? 'submitting…' : 'Submit stain'}
+            {submitting ? 'submitting…' : 'Submit contribution'}
           </button>
         </div>
 
@@ -285,7 +285,7 @@ export default function Console() {
                     ) : null}
                     {r.claim_token && (
                       <span className="mt-1 flex flex-wrap items-center gap-2 text-[var(--text-muted)]">
-                        claim link (save it — this is how the stain finds its handle later):
+                        claim link (save it — this is how the contribution finds its handle later):
                         <input
                           readOnly
                           value={claimUrl(r.claim_token)}

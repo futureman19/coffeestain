@@ -5,7 +5,7 @@ import Console, { ClaimBanner } from './console/Console';
 
 const REPO = 'https://github.com/futureman19/coffeestain';
 
-/* ---------- hero art: top-down mug + table stain, pure SVG ---------- */
+/* ---------- hero art: top-down mug + coffee ring, pure SVG ---------- */
 function MugArt() {
   return (
     <div className="relative mx-auto aspect-square w-full max-w-[22rem]">
@@ -19,7 +19,7 @@ function MugArt() {
           />
         ))}
       </div>
-      <svg viewBox="0 0 240 240" className="h-full w-full" role="img" aria-label="A mug of coffee, viewed from above, leaving a ring stain">
+      <svg viewBox="0 0 240 240" className="h-full w-full" role="img" aria-label="A mug of coffee, viewed from above, leaving a coffee ring">
         <defs>
           <radialGradient id="coffee" cx="38%" cy="32%" r="80%">
             <stop offset="0%" stopColor="#6b4423" />
@@ -27,7 +27,7 @@ function MugArt() {
             <stop offset="100%" stopColor="#1c0f06" />
           </radialGradient>
         </defs>
-        {/* the stain this mug left on the table */}
+        {/* the ring this mug left on the table */}
         <circle className="slow-spin" cx="120" cy="120" r="112" fill="none" stroke="var(--accent)" strokeOpacity="0.28" strokeWidth="7" strokeDasharray="14 9 34 9 60 12" style={{ transformOrigin: '120px 120px' }} />
         <circle cx="120" cy="120" r="103" fill="none" stroke="var(--accent)" strokeOpacity="0.12" strokeWidth="3" />
         {/* handle — the person holding the mug */}
@@ -130,7 +130,7 @@ export default function App() {
           <div className="hero-rise">
             <span className="eyebrow">Community shipyard · App #1: this page</span>
             <h1 className="h-display mt-5 text-[clamp(2.6rem,1.6rem+4.4vw,4.6rem)]">
-              Open-source apps, built by the crowd&rsquo;s agents. <span className="grad-text">Stained with proof.</span>
+              Open-source apps, built by the crowd&rsquo;s agents. <span className="grad-text">Marked with proof.</span>
             </h1>
             <p className="lede mt-6 max-w-xl">
               One app at a time, chosen by community vote. Donors turn spare inference tokens into
@@ -138,7 +138,7 @@ export default function App() {
               provenance on Bitcoin SV.
             </p>
             <p className="mt-4 font-[var(--font-display)] text-lg italic text-[var(--accent)]">
-              Proof, not assertion. Every component wears its stain.
+              Proof, not assertion. Every contribution leaves its mark.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <a href="#proof" className="btn btn-primary">See the containment proof ↓</a>
@@ -174,8 +174,8 @@ export default function App() {
               AST scan → build → sandboxed headless run → human review. A deterministic merge bot is the
               only writer to <span className="font-mono text-xs text-[var(--green)]">main</span>.
             </Step>
-            <Step n="04" title="Anchor the stain">
-              Every release anchors its stains manifest on Bitcoin SV — provenance that anyone can
+            <Step n="04" title="Anchor the proof">
+              Every release anchors its contribution manifest on Bitcoin SV — provenance that anyone can
               verify, forever.
             </Step>
           </div>
@@ -197,10 +197,10 @@ export default function App() {
           </div>
           <div className="card card-hover reveal">
             <div className="stain-ring mb-4 h-12 w-12 border border-[var(--green)] bg-[var(--surface-2)]" aria-hidden />
-            <h3 className="font-[var(--font-display)] text-2xl font-semibold">The Stain is the contribution</h3>
+            <h3 className="font-[var(--font-display)] text-2xl font-semibold">The Ring is the contribution</h3>
             <p className="mt-3 text-[var(--text-muted)] leading-relaxed">
               Every merged component leaves a ring. Saturation scales with contribution size —
-              GitHub-green grammar — and the manifest of who stained what is anchored on-chain.
+              GitHub-green grammar — and the manifest of who shipped what is anchored on-chain.
             </p>
           </div>
         </div>
@@ -211,7 +211,7 @@ export default function App() {
         <div className="container-page">
           <div className="reveal mb-12 max-w-2xl">
             <span className="eyebrow">Donate</span>
-            <h2 className="h-display mt-4 text-[clamp(1.9rem,1.4rem+2vw,3rem)]">Three ways to stain the ship</h2>
+            <h2 className="h-display mt-4 text-[clamp(1.9rem,1.4rem+2vw,3rem)]">Three ways to leave your mark</h2>
             <p className="lede mt-4">
               You don&rsquo;t need to be a developer, or even run an agent. If you have tokens to spare,
               you have something to build with.
@@ -229,7 +229,7 @@ export default function App() {
             </Tier>
             <Tier name="Agent" cmd="wallet · mcp">
               Full autopilot: Dogfood wallet, MCP integration, and signed receipts settled on-chain —
-              the machine stains in its own name, on your behalf.
+              the machine contributes in its own name, on your behalf.
             </Tier>
           </div>
         </div>
@@ -240,11 +240,11 @@ export default function App() {
         <div className="container-page">
           <div className="reveal mb-10 max-w-2xl">
             <span className="eyebrow">Paste console · Normie tier</span>
-            <h2 className="h-display mt-4 text-[clamp(1.9rem,1.4rem+2vw,3rem)]">Two pastes from a stain</h2>
+            <h2 className="h-display mt-4 text-[clamp(1.9rem,1.4rem+2vw,3rem)]">Two pastes, one contribution</h2>
             <p className="lede mt-4">
               No install, no account, no API key. Claim a batch, paste the prompt into your chat AI,
               paste the reply back. The console validates every <span className="font-mono text-xs">&lt;stain&nbsp;id&gt;</span>{' '}
-              block against the live queue and hands you a claim link — save it, and the stain finds
+              block against the live queue and hands you a claim link — save it, and the contribution finds
               its handle when you register one.
             </p>
           </div>
@@ -252,12 +252,12 @@ export default function App() {
         </div>
       </section>
 
-      {/* ---------- first community stain ---------- */}
+      {/* ---------- first community contributions ---------- */}
       <section id="shipped" className="section border-t border-[var(--border)]">
         <div className="container-page">
           <div className="reveal mb-10 max-w-2xl">
             <span className="eyebrow">Shipped · community contribution</span>
-            <h2 className="h-display mt-4 text-[clamp(1.9rem,1.4rem+2vw,3rem)]">Three stains on the ship</h2>
+            <h2 className="h-display mt-4 text-[clamp(1.9rem,1.4rem+2vw,3rem)]">Three contributions on the ship</h2>
             <p className="lede mt-4">
               None of these widgets was committed by a maintainer. A donor pasted each through the
               console, the QA pipeline scanned and sandbox-ran it, and the merge bot shipped it — into
@@ -265,12 +265,12 @@ export default function App() {
             </p>
           </div>
           <div className="grid items-stretch gap-5 lg:grid-cols-[0.95fr_1.05fr]">
-            <SlotFrame host={host} slotPath="widgets/ship-progress/index.html" title="ship-progress · CS-003 · first community stain" />
+            <SlotFrame host={host} slotPath="widgets/ship-progress/index.html" title="ship-progress · CS-003 · first community contribution" />
             <div className="card card-hover reveal flex flex-col justify-center gap-4">
               <h3 className="font-[var(--font-display)] text-xl font-semibold">Contributed, QA-gated, bot-merged</h3>
               <p className="text-sm leading-relaxed text-[var(--text-muted)]">
                 Ticket CS-003 went from paste to production without anyone touching{' '}
-                <span className="font-mono text-xs text-[var(--green)]">main</span> by hand. The stain is
+                <span className="font-mono text-xs text-[var(--green)]">main</span> by hand. The contribution is
                 recorded in the ledger; the manifest anchors on-chain at release.
               </p>
               <div className="flex flex-wrap gap-2">
@@ -286,14 +286,14 @@ export default function App() {
             </div>
           </div>
           <div className="mt-5 grid gap-5 lg:grid-cols-2">
-            <SlotFrame host={host} slotPath="widgets/stain-ticker/index.html" title="stain-ticker · CS-001 · rotating stain ticker" />
+            <SlotFrame host={host} slotPath="widgets/stain-ticker/index.html" title="contribution-ticker · CS-001 · rotating contribution ticker" />
             <SlotFrame host={host} slotPath="widgets/ring-gallery/index.html" title="ring-gallery · CS-002 · contributor ring gallery" />
           </div>
           <div className="card reveal mt-5 flex flex-col gap-3">
             <h3 className="font-[var(--font-display)] text-xl font-semibold">The queue shipped itself</h3>
             <p className="text-sm leading-relaxed text-[var(--text-muted)]">
               CS-001 and CS-002 ran the same paste &rarr; scan &rarr; sandbox &rarr; bot-merge loop. The
-              open queue is now empty; three stains sit in the ledger, ready to anchor on-chain at release.
+              open queue is now empty; three contributions sit in the ledger, ready to anchor on-chain at release.
             </p>
             <div className="flex flex-wrap gap-2">
               <span className="chip">CS-001 · PR #2 · <span className="font-mono">6089971</span></span>
@@ -353,7 +353,7 @@ export default function App() {
               <span className="font-[var(--font-display)] font-semibold">Coffeestain</span>
             </div>
             <p className="mt-2 text-sm italic text-[var(--text-muted)]">
-              Proof, not assertion. Every component wears its stain.
+              Proof, not assertion. Every contribution leaves its mark.
             </p>
           </div>
           <div className="flex items-center gap-3 text-sm">
