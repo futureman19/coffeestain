@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  body{font-family:system-ui;margin:0;padding:16px;background:#171009;color:#f3e9dc;display:grid;place-items:center;min-height:100vh}
+  .ring{width:64px;height:64px;border-radius:50%;border:7px solid var(--accent,#c8842a)}
+  .lbl{margin-top:10px;font-size:12px;color:#b8a68e}
+</style>
+</head><body>
+<div class="ring" id="ring"></div>
+<div class="lbl" id="lbl">good widget</div>
+<script src="/sdk.js"></script>
+<script>
+  const ring = document.getElementById('ring');
+  const lbl = document.getElementById('lbl');
+  ring.addEventListener('click', () => { lbl.textContent = 'clicked'; __stain.log('info', 'ring clicked'); });
+  __stain.onTheme((t) => {
+    ring.style.borderColor = (t.tokens && t.tokens['--accent']) || '#c8842a';
+    document.body.style.background = t.theme === 'light' ? '#f6efe6' : '#171009';
+    __stain.log('info', 'good theme handshake OK: ' + t.theme);
+  });
+</script>
+</body></html>

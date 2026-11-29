@@ -1,0 +1,4 @@
+node_modules/
+.merge-tmp/
+.chrome-profile-*/
+reports/

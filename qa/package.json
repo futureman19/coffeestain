@@ -1,0 +1,17 @@
+{
+  "name": "coffeestain-qa",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Phase 2 QA pipeline: AST scanner + sandbox gate + merge bot",
+  "scripts": {
+    "scan": "node ast-scan.mjs",
+    "sandbox": "node sandbox-run.mjs",
+    "ci": "node ci-pr.mjs",
+    "merge": "node merge.mjs"
+  },
+  "dependencies": {
+    "acorn": "^8.15.0",
+    "acorn-walk": "^8.3.4"
+  }
+}
