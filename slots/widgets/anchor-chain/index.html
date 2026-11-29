@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anchor Chain</title>
+<style>
+  :root{--accent:#c8842a;--green:#7fb069;--ink:#e8e2d6;--muted:#8a8272;--bg:#14110c;--card:#1d1913;--line:#3a332a}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:14px;min-height:100vh}
+  h1{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  h1 b{color:var(--accent)}
+  .sub{color:var(--muted);font-size:10px;margin:2px 0 14px}
+  #chain{display:flex;align-items:flex-start;flex-wrap:wrap;gap:0;padding:6px 0 14px}
+  .node{background:none;border:0;color:var(--ink);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px}
+  .disc{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:var(--muted);background:var(--card);transition:border-color .2s,color .2s,box-shadow .2s}
+  .node[aria-pressed="true"] .disc{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 4px rgba(200,132,42,.15)}
+  .node:focus-visible .disc{outline:2px solid var(--accent);outline-offset:2px}
+  .shorthash{font-size:10px;color:var(--muted)}
+  .node[aria-pressed="true"] .shorthash{color:var(--ink)}
+  .link{position:relative;width:46px;height:2px;background:var(--line);margin-top:23px;flex:none}
+  .pulse{position:absolute;left:0;top:-2px;width:6px;height:6px;border-radius:50%;background:var(--accent);animation:travel 3s linear infinite}
+  @keyframes travel{0%{left:0;opacity:0}12%{opacity:1}88%{opacity:1}100%{left:calc(100% - 6px);opacity:0}}
+  #detail{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .dhead{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .dhead .t{font-size:12px;font-weight:700}
+  .chip{font-size:9px;letter-spacing:.14em;border:1px solid var(--green);color:var(--green);border-radius:99px;padding:2px 8px}
+  dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px}
+  dt{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.08em;padding-top:1px}
+  dd{word-break:break-all;font-size:11px}
+  dd.hl{color:var(--accent)}
+  footer{margin-top:12px;color:var(--muted);font-size:10px;line-height:1.6}
+  footer b{color:var(--ink);font-weight:600}
+  @media (prefers-reduced-motion: reduce){.pulse{animation:none;left:calc(50% - 3px);opacity:.7}.disc{transition:none}}
+</style>
+</head>
+<body>
+  <h1>Anchor <b>Chain</b></h1>
+  <p class="sub">each epoch's manifest hash, linked into the next — anchored on BSV</p>
+  <div id="chain" role="group" aria-label="anchored epochs"></div>
+  <section id="detail" aria-live="polite"></section>
+  <footer>SHA-256 of each epoch manifest, anchored in a BSV <b>OP_RETURN</b>.<br>Verify it yourself: <b>/verify</b></footer>
+
+  <script type="application/json" id="tokens">{"--accent":"#c8842a","--green":"#7fb069","epochs":[{"epoch":0,"txid":"29f814841b53f092974bb0153cc50bf59fd5b0a4c0ea8146934eeeea04f3ed05","block":977569,"hash":"67427eb79e15a66af6b832b2ce4bfac47bf562d62cbdb4077bc5e2c01a0c5a89","prev":null,"count":3,"anchored_at":"2026-11-29"}]}</script>
+  <script src="/sdk.js"></script>
+  <script>
+  (function () {
+    var DATA = JSON.parse(document.getElementById('tokens').textContent);
+    var epochs = DATA.epochs || [];
+    var chain = document.getElementById('chain');
+    var detail = document.getElementById('detail');
+    var selected = 0;
+
+    function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+    function renderDetail() {
+      var e = epochs[selected];
+      if (!e) { detail.innerHTML = '<p class="sub">no epochs anchored yet</p>'; return; }
+      var prev = e.prev ? esc(e.prev) : 'genesis — no previous epoch';
+      detail.innerHTML =
+        '<div class="dhead"><span class="t">Epoch ' + e.epoch + '</span><span class="chip">CSN1 · ANCHORED</span></div>' +
+        '<dl>' +
+        '<dt>anchor txid</dt><dd class="hl">' + esc(e.txid) + '</dd>' +
+        '<dt>block</dt><dd>' + esc(e.block) + '</dd>' +
+        '<dt>manifest sha-256</dt><dd>' + esc(e.hash) + '</dd>' +
+        '<dt>prev hash</dt><dd>' + prev + '</dd>' +
+        '<dt>contributions</dt><dd>' + esc(e.count) + '</dd>' +
+        '<dt>anchored</dt><dd>' + esc(e.anchored_at) + '</dd>' +
+        '</dl>';
+    }
+
+    function select(i) {
+      selected = i;
+      var nodes = chain.querySelectorAll('.node');
+      for (var k = 0; k < nodes.length; k++) nodes[k].setAttribute('aria-pressed', k === i ? 'true' : 'false');
+      renderDetail();
+    }
+
+    epochs.forEach(function (e, i) {
+      if (i > 0) {
+        var link = document.createElement('div');
+        link.className = 'link';
+        link.setAttribute('aria-hidden', 'true');
+        var dot = document.createElement('span');
+        dot.className = 'pulse';
+        link.appendChild(dot);
+        chain.appendChild(link);
+      }
+      var btn = document.createElement('button');
+      btn.className = 'node';
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', i === selected ? 'true' : 'false');
+      btn.setAttribute('aria-label', 'epoch ' + e.epoch + ' details');
+      btn.innerHTML = '<span class="disc">' + e.epoch + '</span><span class="shorthash">' + esc(String(e.hash).slice(0, 8)) + '</span>';
+      btn.addEventListener('click', function () { select(i); });
+      chain.appendChild(btn);
+    });
+
+    renderDetail();
+
+    if (window.__stain) {
+      window.__stain.onTheme(function (t) {
+        var a = t && t.tokens && t.tokens['--accent'];
+        if (a) document.documentElement.style.setProperty('--accent', a);
+        window.__stain.log('info', 'anchor-chain ready: ' + epochs.length + ' epoch(s)');
+      });
+    }
+  })();
+  </script>
+</body>
+</html>
