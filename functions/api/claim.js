@@ -1,11 +1,11 @@
 // GET /api/claim?token=<uuid> — resolve a saved claim URL to its submission.
 // Read-only; returns minimal, non-sensitive metadata (never the claim tokens of
 // other submissions). Used by the "save this link" glory-adoption flow (Phase 2+).
-import { sb, json, rateLimited } from '../lib/stain.mjs';
+import { sb, json, checkRate } from '../lib/stain.mjs';
 
 export async function onRequest({ request, env }) {
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  if (rateLimited(`claim:${ip}`, 60, 60_000)) return json({ error: 'rate limited' }, { status: 429 });
+  if (await checkRate(env, `claim:${ip}`, 60, 60_000)) return json({ error: 'rate limited' }, { status: 429 });
 
   const token = new URL(request.url).searchParams.get('token') || '';
   if (!token) return json({ error: 'missing token parameter' }, { status: 400 });

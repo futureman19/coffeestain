@@ -28,7 +28,7 @@ interface SubmitResult {
 
 /** Light client-side preview only — the server parse is authoritative. */
 function previewIds(text: string): string[] {
-  return [...text.matchAll(/<stain\s+id\s*=\s*"([A-Za-z0-9._-]+)"/gi)].map((m) => m[1].toUpperCase());
+  return [...text.matchAll(/<(?:contribution|stain)\s+id\s*=\s*"([A-Za-z0-9._-]+)"/gi)].map((m) => m[1].toUpperCase());
 }
 
 function claimUrl(token: string): string {
@@ -193,7 +193,7 @@ export default function Console() {
           <p className="text-sm leading-relaxed text-[var(--text-muted)]">
             One click claims the next open tickets (held 6h, then released) and renders the batch
             prompt — specs, design tokens, sandbox rules, and the strict{' '}
-            <span className="font-mono text-xs">&lt;stain id&gt;</span> output contract. Paste it
+            <span className="font-mono text-xs">&lt;contribution id&gt;</span> output contract. Paste it
             into ChatGPT or Claude, paste the reply back in step 2.
           </p>
         )}
@@ -253,7 +253,7 @@ export default function Console() {
           id="stain-paste"
           value={paste}
           onChange={(e) => setPaste(e.target.value)}
-          placeholder={'Paste the model reply here — <stain id="CS-001">…</stain> blocks, then DONE or CONTINUE.'}
+          placeholder={'Paste the model reply here — <contribution id="CS-001">…</contribution> blocks, then DONE or CONTINUE.'}
           spellCheck={false}
           className="min-h-44 w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--bg-deep)] p-3 font-mono text-xs leading-relaxed text-[var(--text)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
         />

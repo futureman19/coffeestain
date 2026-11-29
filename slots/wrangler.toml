@@ -1,0 +1,5 @@
+name = "coffeestain-slots"
+compatibility_date = "2026-11-28"
+
+# Static widget origin — no Functions, no KV. Kept separate from the root
+# wrangler.toml so the app's RATE_LIMIT binding never leaks into slots deploys.

@@ -243,7 +243,7 @@ export default function App() {
             <h2 className="h-display mt-4 text-[clamp(1.9rem,1.4rem+2vw,3rem)]">Two pastes, one contribution</h2>
             <p className="lede mt-4">
               No install, no account, no API key. Claim a batch, paste the prompt into your chat AI,
-              paste the reply back. The console validates every <span className="font-mono text-xs">&lt;stain&nbsp;id&gt;</span>{' '}
+              paste the reply back. The console validates every <span className="font-mono text-xs">&lt;contribution&nbsp;id&gt;</span>{' '}
               block against the live queue and hands you a claim link — save it, and the contribution finds
               its handle when you register one.
             </p>

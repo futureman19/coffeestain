@@ -1,11 +1,11 @@
 // POST /api/vote — bump the active app's vote counter via the increment_votes RPC.
 // Body: { app_id } optional (defaults to the single active app).
-import { sb, json, rateLimited } from '../lib/stain.mjs';
+import { sb, json, checkRate } from '../lib/stain.mjs';
 
 export async function onRequest({ request, env }) {
   if (request.method !== 'POST') return json({ error: 'POST only' }, { status: 405 });
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  if (rateLimited(`vote:${ip}`, 20, 60_000)) return json({ error: 'rate limited — one vote at a time' }, { status: 429 });
+  if (await checkRate(env, `vote:${ip}`, 20, 60_000)) return json({ error: 'rate limited — one vote at a time' }, { status: 429 });
 
   try {
     let appId;

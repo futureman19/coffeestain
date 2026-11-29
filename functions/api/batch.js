@@ -1,10 +1,10 @@
 // GET /api/batch?app=current — claim the next ≤5 open tickets of the active app
 // and return the server-rendered batch prompt (Task 1.2/1.3).
-import { sb, json, buildBatchPrompt, chatLinks, rateLimited, MAX_BATCH, STALE_CLAIM_HOURS } from '../lib/stain.mjs';
+import { sb, json, buildBatchPrompt, chatLinks, checkRate, MAX_BATCH, STALE_CLAIM_HOURS } from '../lib/stain.mjs';
 
 export async function onRequest({ request, env }) {
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  if (rateLimited(`batch:${ip}`, 12, 60_000)) return json({ error: 'rate limited — slow down' }, { status: 429 });
+  if (await checkRate(env, `batch:${ip}`, 12, 60_000)) return json({ error: 'rate limited — slow down' }, { status: 429 });
   if (new URL(request.url).searchParams.get('app') !== 'current') {
     return json({ error: 'only app=current is supported (serial shipyard)' }, { status: 400 });
   }

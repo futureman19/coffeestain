@@ -178,7 +178,7 @@ report.stain_id = stain?.[0]?.id;
 if (DEPLOY) {
   execFileSync('git', ['-C', ROOT, 'pull', '--ff-only', 'origin', 'main'], { encoding: 'utf8', stdio: 'pipe' });
   const wrangler = 'C:/Users/futur/AppData/Local/npm-cache/_npx/32026684e21afda6/node_modules/wrangler/bin/wrangler.js';
-  execFileSync('node', [wrangler, 'pages', 'deploy', join(ROOT, 'slots'), '--project-name', 'coffeestain-slots', '--branch', 'main', '--commit-dirty=true'], { encoding: 'utf8', stdio: 'inherit' });
+  execFileSync('node', [wrangler, 'pages', 'deploy', '.', '--project-name', 'coffeestain-slots', '--branch', 'main', '--commit-dirty=true'], { encoding: 'utf8', stdio: 'inherit', cwd: join(ROOT, 'slots') });
   report.deployed = true;
 }
 

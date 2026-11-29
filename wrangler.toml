@@ -1,0 +1,11 @@
+name = "coffeestain-app"
+pages_build_output_dir = "app/dist"
+compatibility_date = "2026-11-28"
+
+# Durable rate limiter for the Phase 1 API (functions/api/*): a Durable Object
+# counter in the coffeestain-ratelimit Worker (strongly consistent per key).
+# Bound to the app project only; slots uses slots/wrangler.toml (no bindings).
+[[durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimiter"
+script_name = "coffeestain-ratelimit"

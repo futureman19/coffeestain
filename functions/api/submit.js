@@ -1,13 +1,13 @@
 // POST /api/submit — paste-back endpoint (Task 1.4 server half).
 // Body: { stain_text, model_name?, summary? }. Authoritative parse + validation;
-// one submissions row per <stain id> block; matched tickets move to 'submitted'.
-import { sb, json, parseEnvelope, rateLimited, MAX_ENVELOPE_BYTES, MAX_STAIN_BYTES } from '../lib/stain.mjs';
+// one submissions row per <contribution id> block; matched tickets move to 'submitted'.
+import { sb, json, parseEnvelope, checkRate, MAX_ENVELOPE_BYTES, MAX_STAIN_BYTES } from '../lib/stain.mjs';
 import { openStainPR } from '../lib/github.mjs';
 
 export async function onRequest({ request, env }) {
   if (request.method !== 'POST') return json({ error: 'POST only' }, { status: 405 });
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  if (rateLimited(`submit:${ip}`, 10, 60_000)) return json({ error: 'rate limited — slow down' }, { status: 429 });
+  if (await checkRate(env, `submit:${ip}`, 10, 60_000)) return json({ error: 'rate limited — slow down' }, { status: 429 });
 
   let payload;
   try { payload = await request.json(); } catch { return json({ error: 'invalid JSON body' }, { status: 400 }); }
@@ -17,7 +17,7 @@ export async function onRequest({ request, env }) {
 
   try {
     const { blocks, sentinel } = parseEnvelope(stainText);
-    if (!blocks.length) return json({ error: 'no <stain id="..."> blocks found — paste the model reply exactly as given' }, { status: 422 });
+    if (!blocks.length) return json({ error: 'no <contribution id="..."> blocks found — paste the model reply exactly as given' }, { status: 422 });
 
     // validate ids against live ticket state
     const ids = [...new Set(blocks.map((b) => b.id))];

@@ -2,7 +2,7 @@
  * Shared server-side helpers for the Phase 1 API (Cloudflare Pages Functions).
  * - PostgREST client using the service_role key (bypasses RLS; ALL validation
  *   happens here, never trust the client).
- * - The batch prompt generator (Task 1.3) and the stain-envelope parser
+ * - The batch prompt generator (Task 1.3) and the contribution-envelope parser
  *   (Task 1.4) — server side is authoritative.
  */
 
@@ -75,9 +75,9 @@ ${sdkDoc}
 
 OUTPUT CONTRACT (strict — the paste console rejects anything else):
 - Reply with ONLY the widget files. Wrap each one exactly:
-  <stain id="TICKET_ID">
+  <contribution id="TICKET_ID">
   ...complete file contents...
-  </stain>
+  </contribution>
 - One block per ticket, TICKET_ID exactly as given. No prose between blocks.
 - After the last block, output exactly one sentinel on its own line:
   DONE      — every ticket in this batch is complete
@@ -85,12 +85,12 @@ OUTPUT CONTRACT (strict — the paste console rejects anything else):
 
 ${ticketBlocks}
 
-END OF BATCH ${batchId} — remember: <stain id="..."> blocks only, then DONE or CONTINUE.`;
+END OF BATCH ${batchId} — remember: <contribution id="..."> blocks only, then DONE or CONTINUE.`;
 }
 
 /** Compact prefill for chat deep links (full prompt travels via clipboard). */
 export function deepLinkPreamble(batchId) {
-  return `You are contributing to Coffeestain widget batch ${batchId}. I will paste the full batch prompt next. Obey its OUTPUT CONTRACT strictly: reply with ONLY <stain id="TICKET_ID">…file contents…</stain> blocks, then a single sentinel line DONE or CONTINUE. Acknowledge with one short line and wait for the paste.`;
+  return `You are contributing to Coffeestain widget batch ${batchId}. I will paste the full batch prompt next. Obey its OUTPUT CONTRACT strictly: reply with ONLY <contribution id="TICKET_ID">…file contents…</contribution> blocks, then a single sentinel line DONE or CONTINUE. Acknowledge with one short line and wait for the paste.`;
 }
 
 export function chatLinks(batchId) {
@@ -101,20 +101,24 @@ export function chatLinks(batchId) {
   };
 }
 
-/* ---------------- Task 1.4 · stain envelope parser ---------------- */
+/* ---------------- Task 1.4 · contribution envelope parser ---------------- */
 
 /**
- * Extract <stain id="X">…</stain> blocks from a pasted model reply.
+ * Extract <contribution id="X">…</contribution> blocks from a pasted model reply.
+ * Legacy <stain id="X">…</stain> blocks are still accepted (backward compatible).
  * Tolerant of surrounding prose and whitespace; IDs are case-normalized.
  */
 export function parseEnvelope(text) {
   const blocks = [];
-  const re = /<stain\s+id\s*=\s*"([A-Za-z0-9][A-Za-z0-9._-]*)"\s*>([\s\S]*?)<\/stain>/gi;
+  const re = /<(contribution|stain)\s+id\s*=\s*"([A-Za-z0-9][A-Za-z0-9._-]*)"\s*>([\s\S]*?)<\/\1>/gi;
   let m;
   while ((m = re.exec(text)) !== null) {
-    blocks.push({ id: m[1].toUpperCase(), body: m[2].replace(/^\r?\n/, '').replace(/\r?\n[ \t]*$/, '') });
+    blocks.push({ id: m[2].toUpperCase(), body: m[3].replace(/^\r?\n/, '').replace(/\r?\n[ \t]*$/, '') });
   }
-  const tail = text.slice(text.lastIndexOf('</stain>') + 8);
+  const closeRe = /<\/(contribution|stain)>/gi;
+  let lastEnd = 0, cm;
+  while ((cm = closeRe.exec(text)) !== null) lastEnd = closeRe.lastIndex;
+  const tail = text.slice(lastEnd);
   const sentinel = /\bDONE\b/i.test(tail) ? 'DONE' : /\bCONTINUE\b/i.test(tail) ? 'CONTINUE' : null;
   return { blocks, sentinel };
 }
@@ -130,4 +134,26 @@ export function rateLimited(key, limit, windowMs) {
   if (b.n > limit) return true;
   if (buckets.size > 10000) for (const [k, v] of buckets) if (now - v.start > windowMs) buckets.delete(k);
   return false;
+}
+
+/* ---------------- durable rate limit (Durable Object) ---------------- */
+
+/**
+ * Durable fixed-window counter backed by the RATE_LIMITER Durable Object
+ * (coffeestain-ratelimit Worker). All requests for a key route to one object
+ * instance, so the count is strongly consistent across isolates and survives
+ * cold starts. Falls back to the in-memory bucket if the binding is absent
+ * or the object call fails.
+ */
+export async function checkRate(env, key, limit, windowMs) {
+  const ns = env && env.RATE_LIMITER;
+  if (!ns) return rateLimited(key, limit, windowMs);
+  try {
+    const stub = ns.get(ns.idFromName(key));
+    const resp = await stub.fetch(`https://rate-limit/check?limit=${limit}&window=${windowMs}`);
+    const data = await resp.json();
+    return !!data.limited;
+  } catch {
+    return rateLimited(key, limit, windowMs);
+  }
 }
