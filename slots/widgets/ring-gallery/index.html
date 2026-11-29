@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: light dark; --sel: #c8842a; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: transparent; color: #f3e9dc;
+    padding: .5rem; box-sizing: border-box;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .75rem; }
+  .card {
+    display: flex; flex-direction: column; align-items: center; gap: .35rem;
+    padding: .7rem .5rem; box-sizing: border-box;
+    background: transparent; color: inherit; cursor: pointer;
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+    border-radius: 14px; font: inherit;
+    transition: border-color .2s ease;
+  }
+  .card:hover { border-color: color-mix(in srgb, currentColor 55%, transparent); }
+  .card:focus-visible { outline: 2px solid var(--sel); outline-offset: 2px; }
+  .card.selected { outline: 2px solid var(--sel); outline-offset: 2px; }
+  .ring { width: 2.6rem; height: 2.6rem; }
+  .ring circle { fill: none; stroke-width: 4; }
+  .handle { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+  .app { font-size: .62rem; opacity: .6; letter-spacing: .04em; }
+  @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+</style>
+</head>
+<body>
+<div class="grid" id="grid"></div>
+<script type="application/json" id="tokens">{"rings":[{"id":"CS-001","handle":"@gridwalker","app_name":"coffeestain-front","size_score":90},{"id":"CS-002","handle":"@nullpointer","app_name":"coffeestain-front","size_score":55},{"id":"CS-003","handle":"@cafeine","app_name":"coffeestain-front","size_score":30},{"id":"CS-004","handle":"@bitsmith","app_name":"coffeestain-front","size_score":10},{"id":"CS-005","handle":"@roaster","app_name":"coffeestain-front","size_score":65}],"--green":"#7fb069","--accent":"#c8842a"}</script>
+<script src="/sdk.js"></script>
+<script>
+  const cfg = JSON.parse(document.getElementById('tokens').textContent);
+  const rings = Array.isArray(cfg.rings) ? cfg.rings : [];
+  const grid = document.getElementById('grid');
+  const selected = new Set();
+  const cards = new Map();
+  const NS = 'http://www.w3.org/2000/svg';
+  let green = cfg['--green'] || '#7fb069';
+  let accent = cfg['--accent'] || '#c8842a';
+
+  function ringSvg(score) {
+    const s = Math.max(0, Math.min(100, score | 0));
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'ring'); svg.setAttribute('viewBox', '0 0 40 40'); svg.setAttribute('aria-hidden', 'true');
+    const c = document.createElementNS(NS, 'circle');
+    c.setAttribute('cx', '20'); c.setAttribute('cy', '20'); c.setAttribute('r', '16');
+    c.style.stroke = 'color-mix(in srgb, ' + green + ' ' + s + '%, ' + accent + ')';
+    svg.appendChild(c);
+    return svg;
+  }
+  function applySelection() {
+    cards.forEach((b, id) => {
+      const on = selected.has(id);
+      b.classList.toggle('selected', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function toggle(id) {
+    if (selected.has(id)) selected.delete(id); else selected.add(id);
+    applySelection();
+    __stain.saveState({ selected: Array.from(selected) });
+  }
+  function build() {
+    grid.textContent = '';
+    cards.clear();
+    rings.forEach((r) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'card';
+      b.setAttribute('aria-pressed', 'false');
+      b.appendChild(ringSvg(r.size_score));
+      const h = document.createElement('span'); h.className = 'handle'; h.textContent = r.handle || '';
+      const a = document.createElement('span'); a.className = 'app'; a.textContent = r.app_name || '';
+      b.appendChild(h); b.appendChild(a);
+      b.addEventListener('click', () => toggle(r.id));
+      grid.appendChild(b);
+      cards.set(r.id, b);
+    });
+    applySelection();
+  }
+
+  __stain.onState((st) => {
+    if (st && Array.isArray(st.selected)) {
+      selected.clear();
+      st.selected.forEach((x) => selected.add(x));
+      applySelection();
+    }
+  });
+  __stain.onTheme((t) => {
+    const tok = t.tokens || {};
+    green = tok['--green'] || cfg['--green'] || green;
+    accent = tok['--accent'] || cfg['--accent'] || accent;
+    document.documentElement.style.setProperty('--sel', accent);
+    document.body.style.color = t.theme === 'light' ? '#2a1d10' : '#f3e9dc';
+    build();
+    __stain.log('info', 'ring-gallery theme handshake OK: ' + t.theme);
+  });
+  build();
+  __stain.loadState();
+</script>
+</body>
+</html>
