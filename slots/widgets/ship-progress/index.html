@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #171009; color: #f3e9dc;
+    transition: background .3s ease, color .3s ease;
+  }
+  .dial { width: min(62vw, 168px); height: auto; display: block; }
+  .track { fill: none; stroke: var(--track, #c8842a); stroke-opacity: .3; stroke-width: 8; }
+  .arc {
+    fill: none; stroke: var(--arc, #7fb069); stroke-width: 8; stroke-linecap: round;
+    transform: rotate(-90deg); transform-origin: 50% 50%;
+    transition: stroke-dashoffset .8s ease-out;
+  }
+  .count { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 17px; fill: currentColor; text-anchor: middle; }
+  .name  { font-size: 6.5px; letter-spacing: .18em; text-anchor: middle; fill: currentColor; opacity: .65; }
+  .ready { font-size: 7px; letter-spacing: .14em; text-anchor: middle; fill: var(--arc, #7fb069); font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) { .arc { transition: none; } }
+</style>
+</head>
+<body>
+<svg class="dial" viewBox="0 0 100 100" role="img" aria-labelledby="ttl dsc">
+  <title id="ttl">Ship progress</title>
+  <desc id="dsc">Radial dial: merged tickets versus target for the current app.</desc>
+  <circle class="track" cx="50" cy="50" r="42"/>
+  <circle class="arc" id="arc" cx="50" cy="50" r="42"/>
+  <text class="count" id="count" x="50" y="50" dy=".1em">0/12</text>
+  <text class="name" id="name" x="50" y="66"></text>
+  <text class="ready" id="ready" x="50" y="79" hidden>READY TO SHIP</text>
+</svg>
+<script type="application/json" id="tokens">{"--accent":"#c8842a","--green":"#7fb069","merged":0,"target":12,"app_name":"coffeestain-front"}</script>
+<script src="/sdk.js"></script>
+<script>
+  const cfg = JSON.parse(document.getElementById('tokens').textContent);
+  const merged = Math.max(0, cfg.merged | 0);
+  const target = Math.max(1, cfg.target | 0);
+  const done = merged >= target;
+  const C = 2 * Math.PI * 42;
+  const arc = document.getElementById('arc');
+  const svg = document.querySelector('.dial');
+  document.getElementById('count').textContent = merged + '/' + target;
+  document.getElementById('name').textContent = String(cfg.app_name || '').toUpperCase();
+  document.getElementById('ready').hidden = !done;
+  arc.style.strokeDasharray = C;
+  arc.style.strokeDashoffset = C;
+  const paint = () => { arc.style.strokeDashoffset = C * (1 - Math.min(1, merged / target)); };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { arc.style.transition = 'none'; paint(); }
+  else requestAnimationFrame(() => requestAnimationFrame(paint));
+  __stain.onTheme((t) => {
+    const tok = t.tokens || {};
+    svg.style.setProperty('--track', tok['--accent'] || cfg['--accent']);
+    svg.style.setProperty('--arc', tok['--green'] || cfg['--green']);
+    document.body.style.background = t.theme === 'light' ? '#f6efe6' : '#171009';
+    document.body.style.color = t.theme === 'light' ? '#2a1d10' : '#f3e9dc';
+    __stain.log('info', 'ship-progress theme handshake OK: ' + t.theme);
+  });
+</script>
+</body>
+</html>
