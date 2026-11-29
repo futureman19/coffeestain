@@ -64,6 +64,8 @@ async function main() {
   console.log(`  anchored:   ${v.anchored}`)
   console.log(`  hash match: ${v.hashMatch}   epoch match: ${v.epochMatch}`)
   console.log(v.ok ? 'PASS' : 'FAIL')
+  // Let fetch sockets finish closing before exit (Windows libuv teardown crash otherwise).
+  await new Promise((r) => setTimeout(r, 200))
   process.exit(v.ok ? 0 : 1)
 }
 

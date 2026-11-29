@@ -96,13 +96,30 @@ async function broadcast(epoch, { wifFile, fundingSpec, arcUrl, prev }) {
   const rows = await fetchStains(epoch)
   const { manifest, hash } = buildManifest({ epoch, prev, rows })
   const { tx } = await buildAnchorTx({ epoch, manifestHash: hash, privateKey: key, funding: { txid, vout, satoshis, sourceTx } })
-  const result = await tx.broadcast(new ARC(arcUrl || 'https://arc.gorillapool.io'))
-  if (result.status !== 'success' && result.txid == null) throw new Error('broadcast failed: ' + JSON.stringify(result))
+  const result = await arcBroadcast(tx, arcUrl || 'https://arc.gorillapool.io')
   const anchorTxid = result.txid || tx.id('hex')
   writeManifest(epoch, manifest)
   await setAnchorTxids(rows.map((r) => r.id), anchorTxid)
-  console.log(`ANCHORED epoch ${epoch} -> ${anchorTxid} (${result.message || result.status})`)
+  console.log(`ANCHORED epoch ${epoch} -> ${anchorTxid} (${result.txStatus || 'submitted'})`)
   return anchorTxid
+}
+
+// ARC's bundled HttpClient fails in plain Node ("No method available to
+// perform HTTP request"), so submit the signed tx via fetch to the REST API.
+async function arcBroadcast(tx, url) {
+  let rawTx
+  try { rawTx = tx.toHexEF() } catch { rawTx = tx.toHex() }
+  const r = await fetch(url.replace(/\/$/, '') + '/v1/tx', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rawTx }),
+  })
+  const j = await r.json().catch(() => ({}))
+  // 409 = already known → treat as success.
+  if (r.status === 200 || r.status === 409 || j.txid) {
+    return { txid: j.txid || tx.id('hex'), txStatus: j.txStatus || j.status, raw: j }
+  }
+  throw new Error(`ARC ${r.status}: ${JSON.stringify(j)}`)
 }
 
 async function main() {
