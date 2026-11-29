@@ -1,0 +1,16 @@
+{
+  "name": "coffeestain-anchors",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Phase 4 BSV notary: hash-chained stains manifest + 006a OP_RETURN anchor + verifier",
+  "scripts": {
+    "manifest": "node manifest.mjs",
+    "anchor": "node anchor.mjs",
+    "verify": "node verify.mjs",
+    "self-test": "node self-test.mjs"
+  },
+  "dependencies": {
+    "@bsv/sdk": "^1.6.0"
+  }
+}

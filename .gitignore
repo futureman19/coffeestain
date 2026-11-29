@@ -5,3 +5,4 @@ dist/
 .DS_Store
 .wrangler/
 .dev.vars
+anchors/out/*.dryrun.hex
