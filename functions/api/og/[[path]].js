@@ -86,6 +86,26 @@ export async function onRequest({ request, env, params }) {
   if (await checkRate(env, `og:${ip}`, 60, 60_000)) return json({ error: 'rate limited' }, { status: 429 });
 
   try {
+    // Fast path: static pre-rendered card (app/public/og/cards/<handle>.png).
+    // Crawlers get an instant asset with no wasm cold-start — X's image
+    // pipeline gives up on slow first fetches and does NOT retry cached cards.
+    // Regenerate + redeploy when wall stats change; absent files fall through
+    // to the live render. NOTE: the SPA _redirects catch-all makes missing
+    // assets return index.html, so the content-type check is mandatory.
+    if (env.ASSETS?.fetch) {
+      const cached = await env.ASSETS.fetch(new Request(`${new URL(request.url).origin}/og/cards/${handle}.png`));
+      const ctype = cached.headers.get('content-type') || '';
+      if (cached.ok && ctype.includes('image/png')) {
+        return new Response(cached.body, {
+          headers: {
+            'Content-Type': 'image/png',
+            'Cache-Control': 'public, max-age=300, s-maxage=3600',
+            'X-Handle': handle,
+          },
+        });
+      }
+    }
+
     const prof = await sb(env, `profiles_public?handle=eq.${handle}&select=handle`);
     if (!prof?.[0]) return json({ error: 'no shipmate sails under that handle' }, { status: 404 });
     const wall = await sb(env, `wall_entries?handle=eq.${handle}&select=app_name,epoch,anchor_txid&order=epoch.desc`);
