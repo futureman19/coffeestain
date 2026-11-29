@@ -8,6 +8,7 @@ import { AuthProvider } from './identity/useAuth';
 import { AuthPanel } from './identity/AuthPanel';
 import { WallView } from './identity/WallView';
 import { VoteQueue } from './identity/VoteQueue';
+import { RunnerPanels } from './identity/RunnerPanels';
 
 /** Track location.pathname so /verify/<epoch> renders without a router lib. */
 function usePath() {
@@ -129,6 +130,7 @@ export default function App() {
     <AuthProvider>
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <ClaimBanner />
+      <RunnerPanels />
       {/* ---------- nav ---------- */}
       <nav className="nav-blur sticky top-0 z-50">
         <div className="container-page flex h-16 items-center justify-between gap-4">

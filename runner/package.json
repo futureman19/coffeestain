@@ -1,0 +1,13 @@
+{
+  "name": "@coffeestain/runner",
+  "version": "0.1.0",
+  "description": "Coffeestain Stable-tier donor runner — npx coffeestain connect turns a spare CLI subscription into an autonomous widget donor node.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "bin": { "coffeestain": "bin/coffeestain.js" },
+  "files": ["bin", "lib"],
+  "scripts": {
+    "test": "node --test"
+  }
+}

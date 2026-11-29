@@ -42,4 +42,19 @@ export default {
       headers: { 'content-type': 'text/plain' },
     });
   },
+
+  // Phase 5 · cron reaper. Pages Functions can't run on a schedule, so this
+  // Worker's cron trigger (every minute) pings the app's reap endpoint, which
+  // expires stale leases, marks silent runners dead, and sends revive emails.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil((async () => {
+      try {
+        const base = (env.APP_URL || 'https://www.coffeestain.app').replace(/\/$/, '');
+        await fetch(`${base}/api/runner/reap`, {
+          method: 'POST',
+          headers: { 'x-reap-secret': env.REAP_SECRET || '', 'content-type': 'application/json' },
+        });
+      } catch { /* best-effort; next tick retries */ }
+    })());
+  },
 };

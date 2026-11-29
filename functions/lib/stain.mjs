@@ -185,3 +185,94 @@ export async function authUser(env, userToken) {
   if (!u || !u.id) throw new Error('auth verify returned no user id');
   return { id: u.id, email: u.email || null };
 }
+
+/* ---------------- Phase 5 · runner (Stable tier) helpers ---------------- */
+
+export const RUNNER_HEARTBEAT_MS = 30_000;
+export const LEASE_TTL_MS = 30 * 60_000;         // a claimed ticket is held 30 min
+
+/** SHA-256 hex of a string (Web Crypto — works in Workers and Node 20+). */
+export async function sha256hex(input) {
+  const bytes = new TextEncoder().encode(input);
+  const dig = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(dig)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** A fresh 32-byte hex runner token (plaintext; only its hash is stored). */
+export function newRunnerToken() {
+  const a = new Uint8Array(32);
+  crypto.getRandomValues(a);
+  return Array.from(a).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Authenticate a runner by its bearer token: hash → lookup → touch heartbeat.
+ * A dead runner that phones home is revived (status→alive, revive guard reset).
+ * Returns the runner row, or throws 401-style.
+ */
+export async function runnerAuth(env, token) {
+  if (!token) throw new Error('missing runner token');
+  const hash = await sha256hex(token);
+  const rows = await sb(env, `runners?token_hash=eq.${hash}&select=*`);
+  const runner = rows?.[0];
+  if (!runner) throw new Error('unknown runner token');
+  const patch = { last_heartbeat: new Date().toISOString() };
+  if (runner.status !== 'alive') { patch.status = 'alive'; patch.revive_sent_at = null; }
+  const updated = await sb(env, `runners?id=eq.${runner.id}&select=*`,
+    { method: 'PATCH', body: patch, prefer: 'return=representation' });
+  return updated?.[0] ?? { ...runner, ...patch };
+}
+
+/**
+ * The reaper — the only thing that notices a runner has gone silent (a dead
+ * runner can't heartbeat). Idempotent; safe to call from the cron Worker and
+ * inline. Returns { leasesExpired, ticketsReopened, runnersKilled, emailsSent }.
+ */
+export async function reapRunners(env) {
+  const deadAfterMs = Number(env.RUNNER_DEAD_AFTER_MS || 90_000);
+  const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  const out = { leasesExpired: 0, ticketsReopened: 0, runnersKilled: 0, emailsSent: 0 };
+
+  // 1) expire stale leases → reopen their tickets if still 'claimed'
+  const stale = await sb(env, `leases?expires_at=lt.${nowIso}&select=id,ticket_id`);
+  for (const l of stale || []) {
+    await sb(env, `leases?id=eq.${l.id}`, { method: 'DELETE' });
+    out.leasesExpired++;
+    const t = await sb(env, `tickets?id=eq.${l.ticket_id}&select=id,status`);
+    if (t?.[0]?.status === 'claimed') {
+      await sb(env, `tickets?id=eq.${l.ticket_id}`,
+        { method: 'PATCH', body: { status: 'open', batch_id: null, claimed_at: null } });
+      out.ticketsReopened++;
+    }
+  }
+
+  // 2) mark silent runners dead + send one revive email each
+  const cutoff = new Date(now - deadAfterMs).toISOString();
+  const alive = await sb(env, `runners?status=eq.alive&last_heartbeat=lt.${cutoff}&select=id,profile_id,name,revive_sent_at`);
+  for (const r of alive || []) {
+    await sb(env, `runners?id=eq.${r.id}`, { method: 'PATCH', body: { status: 'dead' } });
+    out.runnersKilled++;
+    if (!r.revive_sent_at) {
+      try {
+        const prof = await sb(env, `profiles?id=eq.${r.profile_id}&select=email,handle`);
+        const email = prof?.[0]?.email;
+        if (email) {
+          const site = (env.SITE_URL || 'https://www.coffeestain.app').replace(/\/$/, '');
+          await fetch(`${env.SUPABASE_URL}/auth/v1/invite`, {
+            method: 'POST',
+            headers: {
+              apikey: env.SUPABASE_SERVICE_KEY,
+              Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ email, options: { redirectTo: `${site}/#revive/${r.id}` } }),
+          });
+          out.emailsSent++;
+        }
+      } catch { /* best-effort; guard stays unset so a later reap retries */ }
+      await sb(env, `runners?id=eq.${r.id}`, { method: 'PATCH', body: { revive_sent_at: nowIso } });
+    }
+  }
+  return out;
+}

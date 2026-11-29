@@ -160,7 +160,7 @@ const commit = merged.mergeCommit?.oid || null;
 report.applied = true; report.commit = commit;
 
 // ---- 7. record stain + close ticket/submission ----
-const subs = await sb('GET', `submissions?pr_number=eq.${PR}&select=id,ticket_id,model_name`);
+const subs = await sb('GET', `submissions?pr_number=eq.${PR}&select=id,ticket_id,model_name,runner_id`);
 if (!subs || subs.length === 0) throw new Error(`no submission found for PR #${PR}`);
 const sub = subs[0];
 const tickets = await sb('GET', `tickets?id=eq.${sub.ticket_id}&select=app_id,slot_path`);
@@ -169,6 +169,7 @@ const sizeScore = widgets.reduce((n, w) => n + w.bytes, 0);
 const stain = await sb('POST', 'stains', {
   submission_id: sub.id, app_id: ticket.app_id, slot_path: ticket.slot_path,
   model_name: sub.model_name, epoch: 0, commit_hash: commit, size_score: sizeScore,
+  source: sub.runner_id ? 'runner' : 'console',
 });
 await sb('PATCH', `submissions?id=eq.${sub.id}`, { status: 'merged', qa_results: report });
 await sb('PATCH', `tickets?id=eq.${sub.ticket_id}`, { status: 'merged' });

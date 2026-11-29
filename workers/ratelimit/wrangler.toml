@@ -2,6 +2,15 @@ name = "coffeestain-ratelimit"
 main = "src/index.js"
 compatibility_date = "2026-11-28"
 
+# Phase 5 · cron reaper: ping the app's reap endpoint every minute so dead
+# runners get detected + revive emails sent even when no runner is heartbeating.
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+APP_URL = "https://www.coffeestain.app"
+# REAP_SECRET is set via `wrangler secret put REAP_SECRET` (shared with the app).
+
 [[durable_objects.bindings]]
 name = "RATE_LIMITER"
 class_name = "RateLimiter"

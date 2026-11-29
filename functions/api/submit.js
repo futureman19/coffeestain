@@ -1,13 +1,22 @@
 // POST /api/submit — paste-back endpoint (Task 1.4 server half).
 // Body: { stain_text, model_name?, summary? }. Authoritative parse + validation;
 // one submissions row per <contribution id> block; matched tickets move to 'submitted'.
-import { sb, json, parseEnvelope, checkRate, MAX_ENVELOPE_BYTES, MAX_STAIN_BYTES } from '../lib/stain.mjs';
+import { sb, json, parseEnvelope, checkRate, MAX_ENVELOPE_BYTES, MAX_STAIN_BYTES, runnerAuth } from '../lib/stain.mjs';
 import { openStainPR } from '../lib/github.mjs';
 
 export async function onRequest({ request, env }) {
   if (request.method !== 'POST') return json({ error: 'POST only' }, { status: 405 });
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if (await checkRate(env, `submit:${ip}`, 10, 60_000)) return json({ error: 'rate limited — slow down' }, { status: 429 });
+
+  // Optional runner attribution: if the submitter presents a valid runner token,
+  // stamp submissions.runner_id so merge.mjs marks the stain source 'runner'.
+  let runnerId = null;
+  const runnerToken = request.headers.get('X-Runner-Token');
+  if (runnerToken) {
+    try { const r = await runnerAuth(env, runnerToken); runnerId = r.id; }
+    catch { /* invalid token → treat as anonymous console submit */ }
+  }
 
   let payload;
   try { payload = await request.json(); } catch { return json({ error: 'invalid JSON body' }, { status: 400 }); }
@@ -43,6 +52,7 @@ export async function onRequest({ request, env }) {
           model_name: typeof payload.model_name === 'string' ? payload.model_name.slice(0, 100) : null,
           summary: typeof payload.summary === 'string' ? payload.summary.slice(0, 500) : null,
           status: 'validated',
+          runner_id: runnerId,
         },
         prefer: 'return=representation',
       });
