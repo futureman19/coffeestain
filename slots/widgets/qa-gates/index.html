@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA Gauntlet</title>
+<style>
+  :root{--accent:#c8842a;--green:#7fb069;--red:#c0564f;--ink:#e8e2d6;--muted:#8a8272;--bg:#14110c;--card:#1d1913;--line:#3a332a}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:14px;min-height:100vh}
+  h1{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  h1 b{color:var(--accent)}
+  .sub{color:var(--muted);font-size:10px;margin:2px 0 12px}
+  #gates{display:flex;flex-wrap:wrap;gap:8px}
+  .gate{flex:1 1 130px;min-width:128px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;transition:border-color .2s,box-shadow .2s}
+  .gate svg{width:20px;height:20px;stroke:var(--muted);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;display:block;margin-bottom:6px}
+  .gate .n{font-weight:700;font-size:11px}
+  .gate .d{color:var(--muted);font-size:9.5px;margin-top:2px}
+  .gate .st{margin-top:6px;font-size:9px;letter-spacing:.12em;color:var(--muted)}
+  .gate.pass{border-color:var(--green);box-shadow:0 0 0 3px rgba(127,176,105,.12)}
+  .gate.pass svg{stroke:var(--green)}
+  .gate.pass .st{color:var(--green)}
+  .gate.fail{border-color:var(--red);box-shadow:0 0 0 3px rgba(192,86,79,.15)}
+  .gate.fail svg{stroke:var(--red)}
+  .gate.fail .st{color:var(--red)}
+  .gate.active{border-color:var(--accent)}
+  .gate.active svg{stroke:var(--accent)}
+  .controls{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+  button{font:inherit;font-size:11px;border-radius:8px;padding:7px 12px;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+  button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  button:disabled{opacity:.45;cursor:default}
+  #run{border-color:var(--accent);color:var(--accent);font-weight:700}
+  .tamper{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:10px;cursor:pointer;user-select:none}
+  .tamper input{accent-color:var(--red);width:14px;height:14px}
+  #badge{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.16em;padding:5px 12px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+  #badge.merged{border-color:var(--green);color:var(--green)}
+  #badge.rejected{border-color:var(--red);color:var(--red)}
+  @media (prefers-reduced-motion: reduce){.gate{transition:none}}
+</style>
+</head>
+<body>
+  <h1>QA <b>Gauntlet</b></h1>
+  <p class="sub">five gates stand between a paste and a merge — run one through</p>
+  <div id="gates"></div>
+  <div class="controls">
+    <button id="run" type="button">Run contribution</button>
+    <button id="reset" type="button">Reset</button>
+    <label class="tamper"><input type="checkbox" id="tamper"> tamper</label>
+    <span id="badge" role="status">IDLE</span>
+  </div>
+
+  <script type="application/json" id="tokens">{"--accent":"#c8842a","--green":"#7fb069","--red":"#c0564f","gates":[{"id":"ast","name":"AST scan","desc":"deny-listed APIs rejected before runtime"},{"id":"sandbox","name":"Sandbox run","desc":"opaque origin, allow-scripts only"},{"id":"egress","name":"Egress lock","desc":"connect-src none — zero network"},{"id":"size","name":"Size cap","desc":"16 KB max per widget file"},{"id":"merge","name":"Merge bot","desc":"re-runs both gates, then squash-merges"}]}</script>
+  <script src="/sdk.js"></script>
+  <script>
+  (function () {
+    var DATA = JSON.parse(document.getElementById('tokens').textContent);
+    var gates = DATA.gates || [];
+    var wrap = document.getElementById('gates');
+    var runBtn = document.getElementById('run');
+    var resetBtn = document.getElementById('reset');
+    var tamperBox = document.getElementById('tamper');
+    var badge = document.getElementById('badge');
+    var timers = [];
+    var running = false;
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    var ICONS = {
+      ast: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M14.5 14.5 L20 20"/><path d="M7.5 10h5M10 7.5v5"/></svg>',
+      sandbox: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M9 9v11"/></svg>',
+      egress: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/><path d="M4 4l16 16"/></svg>',
+      size: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="1"/><path d="M7 8v3M11 8v4M15 8v3M19 8v4"/></svg>',
+      merge: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2.4"/><circle cx="6" cy="19" r="2.4"/><circle cx="18" cy="12" r="2.4"/><path d="M6 7.4v9.2M6 10c0 4 9 2 9.5 2"/></svg>'
+    };
+
+    gates.forEach(function (g) {
+      var el = document.createElement('div');
+      el.className = 'gate';
+      el.id = 'gate-' + g.id;
+      el.innerHTML = (ICONS[g.id] || '') + '<div class="n">' + g.name + '</div><div class="d">' + g.desc + '</div><div class="st">WAITING</div>';
+      wrap.appendChild(el);
+    });
+
+    function gateEl(i) { return document.getElementById('gate-' + gates[i].id); }
+    function setSt(i, cls, text) {
+      var el = gateEl(i);
+      el.classList.remove('pass', 'fail', 'active');
+      if (cls) el.classList.add(cls);
+      el.querySelector('.st').textContent = text;
+    }
+    function setBadge(text, cls) {
+      badge.textContent = text;
+      badge.className = cls || '';
+    }
+    function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+    function finish(ok) {
+      running = false;
+      runBtn.disabled = false;
+      tamperBox.disabled = false;
+      setBadge(ok ? 'MERGED' : 'REJECTED', ok ? 'merged' : 'rejected');
+      if (window.__stain) window.__stain.log('info', 'gauntlet run: ' + (ok ? 'merged' : 'rejected at sandbox'));
+    }
+
+    function run() {
+      if (running) return;
+      running = true;
+      runBtn.disabled = true;
+      tamperBox.disabled = true;
+      resetBtn.disabled = false;
+      var tampered = tamperBox.checked;
+      var failAt = 1; // sandbox gate bites the tampered contribution
+      setBadge('RUNNING', '');
+      gates.forEach(function (_, i) { setSt(i, null, 'WAITING'); });
+
+      var step = reduced ? 0 : 250;
+      gates.forEach(function (_, i) {
+        timers.push(setTimeout(function () {
+          if (tampered && i === failAt) {
+            setSt(i, 'fail', 'FAIL');
+            for (var j = i + 1; j < gates.length; j++) setSt(j, null, 'SKIPPED');
+            finish(false);
+            return;
+          }
+          setSt(i, 'pass', 'PASS');
+          if (i === gates.length - 1) finish(true);
+          else if (!reduced) gateEl(i + 1).classList.add('active');
+        }, step * (i + 1)));
+      });
+      if (reduced) {
+        // instant: apply final state synchronously-ish (timers at 0 still fire in order)
+      }
+    }
+
+    function reset() {
+      clearTimers();
+      running = false;
+      runBtn.disabled = false;
+      tamperBox.disabled = false;
+      gates.forEach(function (_, i) { setSt(i, null, 'WAITING'); });
+      setBadge('IDLE', '');
+    }
+
+    runBtn.addEventListener('click', run);
+    resetBtn.addEventListener('click', reset);
+
+    if (window.__stain) {
+      window.__stain.onTheme(function (t) {
+        var a = t && t.tokens && t.tokens['--accent'];
+        if (a) document.documentElement.style.setProperty('--accent', a);
+        window.__stain.log('info', 'qa-gates ready: ' + gates.length + ' gates');
+      });
+    }
+  })();
+  </script>
+</body>
+</html>
