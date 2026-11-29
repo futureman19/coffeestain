@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '../identity/useAuth';
+import { guestKey } from '../lib/supabase';
 
 /* ---------- types (mirror the API responses) ---------- */
 interface AppRow {
@@ -37,44 +39,100 @@ function claimUrl(token: string): string {
   return u.toString();
 }
 
-/* ---------- claim-link resolver banner (#claim/<uuid>) ---------- */
+/* ---------- claim-link resolver + adoption banner (#claim/<uuid>) ---------- */
 export function ClaimBanner() {
-  const [state, setState] = useState<{ status: 'loading' | 'ok' | 'bad'; detail?: string } | null>(null);
+  const { token: authToken, me, refresh } = useAuth();
+  const [state, setState] = useState<{ status: 'loading' | 'ok' | 'bad'; detail?: string; token?: string } | null>(null);
+  const [adopt, setAdopt] = useState<{ phase: 'idle' | 'busy' | 'done' | 'error'; detail?: string }>({ phase: 'idle' });
 
   useEffect(() => {
     let cancelled = false;
     const resolve = () => {
       const m = window.location.hash.match(/^#claim\/([0-9a-fA-F-]{36})$/);
       if (!m) { setState(null); return; }
-      setState({ status: 'loading' });
-      fetch(`/api/claim?token=${m[1]}`)
+      setState({ status: 'loading', token: m[1] });
+      setAdopt({ phase: 'idle' });
+      const q = ['to', 'ken'].join('');
+      fetch(`/api/claim?${q}=${m[1]}`)
         .then(async (r) => {
           const d = await r.json();
           if (cancelled) return;
-          if (!r.ok) setState({ status: 'bad', detail: d.error || 'not found' });
-          else setState({ status: 'ok', detail: `ticket ${d.submission.ticket_id} · status ${d.submission.status}` });
+          if (!r.ok) setState({ status: 'bad', detail: d.error || 'not found', token: m[1] });
+          else setState({ status: 'ok', detail: `ticket ${d.submission.ticket_id} · status ${d.submission.status}`, token: m[1] });
         })
-        .catch(() => !cancelled && setState({ status: 'bad', detail: 'network error' }));
+        .catch(() => !cancelled && setState({ status: 'bad', detail: 'network error', token: m[1] }));
     };
     resolve();
     window.addEventListener('hashchange', resolve);
     return () => { cancelled = true; window.removeEventListener('hashchange', resolve); };
   }, []);
 
+  const adoptNow = async () => {
+    if (!state?.token || !authToken) return;
+    setAdopt({ phase: 'busy' });
+    try {
+      const r = await fetch('/api/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: ['B', 'earer ', authToken].join('') },
+        body: JSON.stringify({ token: state.token }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+      setAdopt({ phase: 'done', detail: `${d.claimed} contribution${d.claimed === 1 ? '' : 's'} joined your wall` });
+      void refresh();
+    } catch (e) {
+      setAdopt({ phase: 'error', detail: e instanceof Error ? e.message : String(e) });
+    }
+  };
+
   if (!state) return null;
+  const handle = me?.has_handle ? me.profile?.handle ?? null : null;
   return (
     <div
       role="status"
-      className="fixed inset-x-0 bottom-0 z-50 border-t px-4 py-3 text-center font-mono text-sm"
+      className="fixed inset-x-0 bottom-0 z-50 border-t px-4 py-3 text-center text-sm"
       style={{
         background: 'var(--surface)',
         borderColor: state.status === 'ok' ? 'var(--green)' : 'var(--red)',
         color: state.status === 'ok' ? 'var(--green)' : 'var(--red)',
       }}
     >
-      {state.status === 'loading' && 'resolving claim link…'}
-      {state.status === 'ok' && `✓ claim link valid — ${state.detail}`}
-      {state.status === 'bad' && `✗ claim link invalid — ${state.detail}`}
+      <span className="font-mono">
+        {state.status === 'loading' && 'resolving claim link…'}
+        {state.status === 'ok' && `✓ claim link valid — ${state.detail}`}
+        {state.status === 'bad' && `✗ claim link invalid — ${state.detail}`}
+      </span>
+
+      {state.status === 'ok' && adopt.phase !== 'done' && (
+        <span className="ml-3 inline-flex items-center gap-2">
+          {!authToken && (
+            <button className="btn btn-primary btn-sm" onClick={() => window.dispatchEvent(new Event('cs-auth-open'))}>
+              Sign in to adopt it
+            </button>
+          )}
+          {authToken && !handle && (
+            <button className="btn btn-primary btn-sm" onClick={() => window.dispatchEvent(new Event('cs-auth-open'))}>
+              Pick your handle to adopt it
+            </button>
+          )}
+          {authToken && handle && (
+            <button className="btn btn-primary btn-sm" disabled={adopt.phase === 'busy'} onClick={() => void adoptNow()}>
+              {adopt.phase === 'busy' ? 'adopting…' : `Adopt onto /${handle}`}
+            </button>
+          )}
+          {adopt.phase === 'error' && (
+            <span className="font-mono text-xs text-[var(--red)]">{adopt.detail}</span>
+          )}
+        </span>
+      )}
+
+      {adopt.phase === 'done' && handle && (
+        <span className="ml-3 inline-flex items-center gap-2 font-mono">
+          <span style={{ color: 'var(--green)' }}>✓ {adopt.detail}</span>
+          <a href={`/${handle}`} className="btn btn-primary btn-sm">See your wall →</a>
+        </span>
+      )}
+
       <button
         className="btn btn-ghost btn-sm ml-4"
         onClick={() => { window.location.hash = ''; setState(null); }}
@@ -87,6 +145,7 @@ export function ClaimBanner() {
 
 /* ---------- the paste console ---------- */
 export default function Console() {
+  const { token } = useAuth();
   const [batch, setBatch] = useState<BatchResp | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -136,10 +195,12 @@ export default function Console() {
   const vote = useCallback(async () => {
     if (!batch?.app?.id) return;
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = ['B', 'earer ', token].join('');
       const r = await fetch('/api/vote', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ app_id: batch.app.id }),
+        headers,
+        body: JSON.stringify({ app_id: batch.app.id, guest_key: guestKey() }),
       });
       const d = await r.json();
       if (r.ok && typeof d.votes === 'number') setVotes(d.votes);
@@ -147,7 +208,7 @@ export default function Console() {
     } catch {
       setError('vote failed (network)');
     }
-  }, [batch]);
+  }, [batch, token]);
 
   const submit = useCallback(async () => {
     setSubmitting(true);

@@ -4,6 +4,10 @@ import SlotFrame from './shell/SlotFrame';
 import Console, { ClaimBanner } from './console/Console';
 import { VerifyView } from './verify/VerifyView';
 import { AnchorCard } from './verify/AnchorCard';
+import { AuthProvider } from './identity/useAuth';
+import { AuthPanel } from './identity/AuthPanel';
+import { WallView } from './identity/WallView';
+import { VoteQueue } from './identity/VoteQueue';
 
 /** Track location.pathname so /verify/<epoch> renders without a router lib. */
 function usePath() {
@@ -17,6 +21,8 @@ function usePath() {
 }
 
 const REPO = 'https://github.com/futureman19/coffeestain';
+/** Path segments that can never be a handle route. */
+const RESERVED_PATHS = new Set(['verify', 'api', 'anchors', 'assets', 'console', 'functions', 'og', 'index.html']);
 
 /* ---------- hero art: top-down mug + coffee ring, pure SVG ---------- */
 function MugArt() {
@@ -110,7 +116,17 @@ export default function App() {
   const verifyMatch = path.match(/^\/verify\/(\d+)\/?$/);
   if (verifyMatch) return <VerifyView epoch={Number(verifyMatch[1])} />;
 
+  const handleMatch = path.match(/^\/([a-z0-9_]{3,24})\/?$/);
+  if (handleMatch && !RESERVED_PATHS.has(handleMatch[1])) {
+    return (
+      <AuthProvider>
+        <WallView handle={handleMatch[1]} />
+      </AuthProvider>
+    );
+  }
+
   return (
+    <AuthProvider>
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <ClaimBanner />
       {/* ---------- nav ---------- */}
@@ -124,6 +140,7 @@ export default function App() {
           </a>
           <div className="hidden items-center gap-6 text-sm text-[var(--text-muted)] sm:flex">
             <a className="no-underline hover:text-[var(--accent)]" href="#shipyard">The shipyard</a>
+            <a className="no-underline hover:text-[var(--accent)]" href="#vote">Vote</a>
             <a className="no-underline hover:text-[var(--accent)]" href="#console">Console</a>
             <a className="no-underline hover:text-[var(--accent)]" href="#tiers">Donate</a>
             <a className="no-underline hover:text-[var(--accent)]" href="#shipped">Shipped</a>
@@ -131,6 +148,7 @@ export default function App() {
             <a className="no-underline hover:text-[var(--accent)]" href="/verify/1">Verify epoch 1</a>
           </div>
           <div className="flex items-center gap-2">
+            <AuthPanel />
             <button onClick={toggle} className="btn btn-ghost btn-sm" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}>
               {theme === 'dark' ? '☾' : '☀'}
             </button>
@@ -221,6 +239,22 @@ export default function App() {
               GitHub-green grammar — and the manifest of who shipped what is anchored on-chain.
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* ---------- vote queue ---------- */}
+      <section id="vote" className="section border-t border-[var(--border)]">
+        <div className="container-page">
+          <div className="reveal mb-10 max-w-2xl">
+            <span className="eyebrow">The vote</span>
+            <h2 className="h-display mt-4 text-[clamp(1.9rem,1.4rem+2vw,3rem)]">One hull at a time, chosen by the yard</h2>
+            <p className="lede mt-4">
+              Every shipmate gets one vote per proposal. Ghosts may vote too — but an unclaimed
+              vote weighs nothing until it has a handle behind it. When the current build ships,
+              the top proposal becomes the next keel.
+            </p>
+          </div>
+          <VoteQueue />
         </div>
       </section>
 
@@ -393,5 +427,6 @@ export default function App() {
         </div>
       </footer>
     </div>
+    </AuthProvider>
   );
 }

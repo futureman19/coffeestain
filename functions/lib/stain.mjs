@@ -11,13 +11,15 @@ export const MAX_STAIN_BYTES = 64 * 1024;     // one widget file
 export const MAX_BATCH = 5;                   // normie loop: ≤5 tickets
 export const STALE_CLAIM_HOURS = 6;
 
-/** PostgREST call with the service key. Returns parsed JSON; throws on error. */
-export async function sb(env, path, { method = 'GET', body, prefer } = {}) {
+/** PostgREST call with the service key. Returns parsed JSON; throws on error.
+ *  Pass `auth` to override the Authorization header (e.g. a user JWT for
+ *  security-definer RPCs that read auth.uid()). */
+export async function sb(env, path, { method = 'GET', body, prefer, auth } = {}) {
   const res = await fetch(`${env.SUPABASE_URL}/rest/v1/${path}`, {
     method,
     headers: {
       apikey: env.SUPABASE_SERVICE_KEY,
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`,
+      Authorization: auth ? `Bearer ${auth}` : `Bearer ${env.SUPABASE_SERVICE_KEY}`,
       'Content-Type': 'application/json',
       ...(prefer ? { Prefer: prefer } : {}),
     },
@@ -156,4 +158,30 @@ export async function checkRate(env, key, limit, windowMs) {
   } catch {
     return rateLimited(key, limit, windowMs);
   }
+}
+
+/* ---------------- Phase 3 · auth helpers ---------------- */
+
+/** Pull the bearer token off a Request (case-insensitive), or null. */
+export function bearerFrom(request) {
+  const h = request.headers.get('Authorization') || request.headers.get('authorization') || '';
+  const m = /^Bearer\s+(.+)$/i.exec(h.trim());
+  return m ? m[1].trim() : null;
+}
+
+/**
+ * Verify a user's Supabase access token by calling GoTrue /auth/v1/user.
+ * Returns { id, email } on success; throws on invalid/expired token.
+ * Uses the service key as apikey but the USER token as the bearer, so GoTrue
+ * authenticates the actual end-user (not the service).
+ */
+export async function authUser(env, userToken) {
+  if (!userToken) throw new Error('missing bearer token');
+  const res = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+    headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${userToken}` },
+  });
+  if (!res.ok) throw new Error(`auth verify failed (${res.status})`);
+  const u = await res.json();
+  if (!u || !u.id) throw new Error('auth verify returned no user id');
+  return { id: u.id, email: u.email || null };
 }

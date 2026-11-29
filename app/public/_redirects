@@ -1,4 +1,6 @@
-# SPA fallback for the client-side proof verifier (/verify/<epoch>).
-# Scoped to /verify only — every other path keeps its normal resolution,
-# and /api/* is still handled by Pages Functions (functions take precedence).
+# SPA fallbacks. Functions (/api/*) run before redirects, and real static
+# assets win over these rules, so the catch-all only affects client routes:
+#   /verify/<epoch>  — the browser proof page
+#   /<handle>        — a shipmate's stain wall (Phase 3)
 /verify/*    /index.html    200
+/*           /index.html    200
