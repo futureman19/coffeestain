@@ -1,0 +1,4 @@
+# SPA fallback for the client-side proof verifier (/verify/<epoch>).
+# Scoped to /verify only — every other path keeps its normal resolution,
+# and /api/* is still handled by Pages Functions (functions take precedence).
+/verify/*    /index.html    200

@@ -1,0 +1,16 @@
+{
+  "protocol": "CSN1",
+  "chain": "BSV mainnet",
+  "explorer": "https://whatsonchain.com/tx/",
+  "epochs": [
+    {
+      "epoch": 0,
+      "txid": "29f814841b53f092974bb0153cc50bf59fd5b0a4c0ea8146934eeeea04f3ed05",
+      "block": 977569,
+      "anchoredAt": "2026-11-29",
+      "count": 3,
+      "manifestHash": "67427eb79e15a66af6b832b2ce4bfac47bf562d62cbdb4077bc5e2c01a0c5a89",
+      "manifest": "/anchors/stains-0.json"
+    }
+  ]
+}

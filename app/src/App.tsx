@@ -2,6 +2,19 @@ import { useEffect, useMemo, useState } from 'react';
 import { BridgeHost } from './bridge/host';
 import SlotFrame from './shell/SlotFrame';
 import Console, { ClaimBanner } from './console/Console';
+import { VerifyView } from './verify/VerifyView';
+import { AnchorCard } from './verify/AnchorCard';
+
+/** Track location.pathname so /verify/<epoch> renders without a router lib. */
+function usePath() {
+  const [path, setPath] = useState(() => window.location.pathname);
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  return path;
+}
 
 const REPO = 'https://github.com/futureman19/coffeestain';
 
@@ -93,6 +106,10 @@ export default function App() {
     host.setTheme(next, { '--accent': '#c8842a' });
   };
 
+  const path = usePath();
+  const verifyMatch = path.match(/^\/verify\/(\d+)\/?$/);
+  if (verifyMatch) return <VerifyView epoch={Number(verifyMatch[1])} />;
+
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <ClaimBanner />
@@ -111,6 +128,7 @@ export default function App() {
             <a className="no-underline hover:text-[var(--accent)]" href="#tiers">Donate</a>
             <a className="no-underline hover:text-[var(--accent)]" href="#shipped">Shipped</a>
             <a className="no-underline hover:text-[var(--accent)]" href="#proof">Live proof</a>
+            <a className="no-underline hover:text-[var(--accent)]" href="/verify/0">Verify epoch 0</a>
           </div>
           <div className="flex items-center gap-2">
             <button onClick={toggle} className="btn btn-ghost btn-sm" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}>
@@ -271,7 +289,7 @@ export default function App() {
               <p className="text-sm leading-relaxed text-[var(--text-muted)]">
                 Ticket CS-003 went from paste to production without anyone touching{' '}
                 <span className="font-mono text-xs text-[var(--green)]">main</span> by hand. The contribution is
-                recorded in the ledger; the manifest anchors on-chain at release.
+                recorded in the ledger; the manifest is anchored on-chain in epoch 0.
               </p>
               <div className="flex flex-wrap gap-2">
                 <span className="chip">ticket CS-003</span>
@@ -293,7 +311,7 @@ export default function App() {
             <h3 className="font-[var(--font-display)] text-xl font-semibold">The queue shipped itself</h3>
             <p className="text-sm leading-relaxed text-[var(--text-muted)]">
               CS-001 and CS-002 ran the same paste &rarr; scan &rarr; sandbox &rarr; bot-merge loop. The
-              open queue is now empty; three contributions sit in the ledger, ready to anchor on-chain at release.
+              open queue is now empty; three contributions sit in the ledger, anchored on-chain in epoch 0.
             </p>
             <div className="flex flex-wrap gap-2">
               <span className="chip">CS-001 · PR #2 · <span className="font-mono">6089971</span></span>
@@ -305,6 +323,7 @@ export default function App() {
               <a href={`${REPO}/pull/3`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">View PR #3 ↗</a>
             </div>
           </div>
+          <AnchorCard />
         </div>
       </section>
 

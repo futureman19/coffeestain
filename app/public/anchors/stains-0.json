@@ -1,0 +1,32 @@
+{
+  "v": 1,
+  "app": "coffeestain",
+  "epoch": 0,
+  "prev": null,
+  "stains": [
+    {
+      "id": "df1e00e1-8c0a-4b70-aef0-4c9a602cd2b5",
+      "slot": "widgets/ring-gallery/index.html",
+      "model": "qwen4-max",
+      "commit": "51cd23f2fb04187318b494090a94af67d6ed9285",
+      "size": 4590,
+      "handle": null
+    },
+    {
+      "id": "ede2b42b-a99c-429b-80da-fe15d06000da",
+      "slot": "widgets/stain-ticker/index.html",
+      "model": "qwen4-max",
+      "commit": "6089971cb83fdc89aa3dfdb84395d1ad5d7db9db",
+      "size": 4722,
+      "handle": null
+    },
+    {
+      "id": "3d82058b-e06c-4772-8b6e-c26aa6ece201",
+      "slot": "widgets/ship-progress/index.html",
+      "model": null,
+      "commit": "9c06f0afd73605e0b052694cc38a169fd244c4e3",
+      "size": 3214,
+      "handle": null
+    }
+  ]
+}
