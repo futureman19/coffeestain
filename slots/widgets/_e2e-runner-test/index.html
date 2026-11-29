@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>CS-926</title>
+<style>:root{color-scheme:light dark}body{margin:0;font:14px system-ui;display:grid;place-items:center;min-height:100vh;background:transparent;color:#e8dcc8}
+.ring{width:64px;height:64px;border-radius:50%;border:6px solid rgba(200,132,42,.7);border-bottom-color:transparent;animation:spin 2.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.ring{animation:none}}</style>
+</head><body>
+<div class="ring" id="r" role="img" aria-label="CS-926 runner widget"></div>
+<script src="/sdk.js"></script>
+<script>
+(function(){
+  var n=0;
+  window.__stain.onTheme(function(t){ document.body.style.color = t.theme==='dark' ? '#e8dcc8' : '#2a1d10'; });
+  window.__stain.log('info','CS-926 mock widget ready');
+  window.__stain.requestTheme();
+})();
+</script>
+</body></html>
