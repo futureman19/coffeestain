@@ -88,7 +88,7 @@ export async function onRequest({ request, env, params }) {
   try {
     const prof = await sb(env, `profiles_public?handle=eq.${handle}&select=handle`);
     if (!prof?.[0]) return json({ error: 'no shipmate sails under that handle' }, { status: 404 });
-    const wall = await sb(env, `wall_entries?handle=eq.${handle}&select=app_name,epoch,anchor_txid`);
+    const wall = await sb(env, `wall_entries?handle=eq.${handle}&select=app_name,epoch,anchor_txid&order=epoch.desc`);
     const entries = Array.isArray(wall) ? wall : [];
     const count = entries.length;
     const ships = new Set(entries.map((e) => e.app_name)).size;

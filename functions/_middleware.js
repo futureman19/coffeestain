@@ -42,7 +42,13 @@ export async function onRequest({ request, env, next }) {
   if (request.method === 'GET') {
     const m = HANDLE_PATH.exec(url.pathname);
     const accept = request.headers.get('accept') || '';
-    if (m && !RESERVED.has(m[1]) && accept.includes('text/html')) {
+    const ua = request.headers.get('user-agent') || '';
+    // Link-preview crawlers (Twitterbot, TelegramBot, Slackbot…) often send NO
+    // Accept header or */* — gate on the path + known handle instead, treating
+    // any of these as a document request. Humans get the identical SPA body.
+    const CRAWLER = /(Twitterbot|TelegramBot|Slackbot|Slack-ImgProxy|Discordbot|facebookexternalhit|WhatsApp|LinkedInBot|Embedly|iframely|Showyoubot|outbrain|Pinterestbot|redditbot|Googlebot|bingbot|Applebot|mattermost|vkShare|bitlybot|tumblr)/i;
+    const wantsDoc = accept.includes('text/html') || accept.includes('*/*') || accept === '' || CRAWLER.test(ua);
+    if (m && !RESERVED.has(m[1]) && wantsDoc) {
       const handle = m[1];
       try {
         const prof = await sb(env, `profiles_public?handle=eq.${handle}&select=handle`);
