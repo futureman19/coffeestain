@@ -109,6 +109,7 @@ export default function App() {
             <a className="no-underline hover:text-[var(--accent)]" href="#shipyard">The shipyard</a>
             <a className="no-underline hover:text-[var(--accent)]" href="#console">Console</a>
             <a className="no-underline hover:text-[var(--accent)]" href="#tiers">Donate</a>
+            <a className="no-underline hover:text-[var(--accent)]" href="#shipped">Shipped</a>
             <a className="no-underline hover:text-[var(--accent)]" href="#proof">Live proof</a>
           </div>
           <div className="flex items-center gap-2">
@@ -248,6 +249,42 @@ export default function App() {
             </p>
           </div>
           <Console />
+        </div>
+      </section>
+
+      {/* ---------- first community stain ---------- */}
+      <section id="shipped" className="section border-t border-[var(--border)]">
+        <div className="container-page">
+          <div className="reveal mb-10 max-w-2xl">
+            <span className="eyebrow">Shipped · community contribution</span>
+            <h2 className="h-display mt-4 text-[clamp(1.9rem,1.4rem+2vw,3rem)]">The first stain is on the ship</h2>
+            <p className="lede mt-4">
+              This progress dial wasn&rsquo;t committed by a maintainer. A donor pasted it through the
+              console, the QA pipeline scanned and sandbox-ran it, and the merge bot shipped it — into
+              the same opaque-origin sandbox as the proof below. Every merged component leaves a ring.
+            </p>
+          </div>
+          <div className="grid items-stretch gap-5 lg:grid-cols-[0.95fr_1.05fr]">
+            <SlotFrame host={host} slotPath="widgets/ship-progress/index.html" title="ship-progress · CS-003 · first community stain" />
+            <div className="card card-hover reveal flex flex-col justify-center gap-4">
+              <h3 className="font-[var(--font-display)] text-xl font-semibold">Contributed, QA-gated, bot-merged</h3>
+              <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+                Ticket CS-003 went from paste to production without anyone touching{' '}
+                <span className="font-mono text-xs text-[var(--green)]">main</span> by hand. The stain is
+                recorded in the ledger; the manifest anchors on-chain at release.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <span className="chip">ticket CS-003</span>
+                <span className="chip">PR #1 · merged</span>
+                <span className="chip font-mono">commit 9c06f0a</span>
+                <span className="chip" style={{ color: 'var(--green)' }}>QA green</span>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <a href={`${REPO}/pull/1`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">View PR #1 ↗</a>
+                <a href={`${REPO}/commit/9c06f0afd73605e0b052694cc38a169fd244c4e3`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">Merge commit ↗</a>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
