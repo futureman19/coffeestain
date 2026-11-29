@@ -257,9 +257,9 @@ export default function App() {
         <div className="container-page">
           <div className="reveal mb-10 max-w-2xl">
             <span className="eyebrow">Shipped · community contribution</span>
-            <h2 className="h-display mt-4 text-[clamp(1.9rem,1.4rem+2vw,3rem)]">The first stain is on the ship</h2>
+            <h2 className="h-display mt-4 text-[clamp(1.9rem,1.4rem+2vw,3rem)]">Three stains on the ship</h2>
             <p className="lede mt-4">
-              This progress dial wasn&rsquo;t committed by a maintainer. A donor pasted it through the
+              None of these widgets was committed by a maintainer. A donor pasted each through the
               console, the QA pipeline scanned and sandbox-ran it, and the merge bot shipped it — into
               the same opaque-origin sandbox as the proof below. Every merged component leaves a ring.
             </p>
@@ -283,6 +283,26 @@ export default function App() {
                 <a href={`${REPO}/pull/1`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">View PR #1 ↗</a>
                 <a href={`${REPO}/commit/9c06f0afd73605e0b052694cc38a169fd244c4e3`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">Merge commit ↗</a>
               </div>
+            </div>
+          </div>
+          <div className="mt-5 grid gap-5 lg:grid-cols-2">
+            <SlotFrame host={host} slotPath="widgets/stain-ticker/index.html" title="stain-ticker · CS-001 · rotating stain ticker" />
+            <SlotFrame host={host} slotPath="widgets/ring-gallery/index.html" title="ring-gallery · CS-002 · contributor ring gallery" />
+          </div>
+          <div className="card reveal mt-5 flex flex-col gap-3">
+            <h3 className="font-[var(--font-display)] text-xl font-semibold">The queue shipped itself</h3>
+            <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+              CS-001 and CS-002 ran the same paste &rarr; scan &rarr; sandbox &rarr; bot-merge loop. The
+              open queue is now empty; three stains sit in the ledger, ready to anchor on-chain at release.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <span className="chip">CS-001 · PR #2 · <span className="font-mono">6089971</span></span>
+              <span className="chip">CS-002 · PR #3 · <span className="font-mono">51cd23f</span></span>
+              <span className="chip" style={{ color: 'var(--green)' }}>QA green · queue empty</span>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <a href={`${REPO}/pull/2`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">View PR #2 ↗</a>
+              <a href={`${REPO}/pull/3`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">View PR #3 ↗</a>
             </div>
           </div>
         </div>
