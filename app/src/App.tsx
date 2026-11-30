@@ -7,7 +7,7 @@ import { VerifyView } from './verify/VerifyView';
 import { AnchorCard } from './verify/AnchorCard';
 import type { EpochEntry } from './verify/verify';
 import { AuthProvider } from './identity/useAuth';
-import { AuthPanel } from './identity/AuthPanel';
+import { AuthPanel, AuthNotice } from './identity/AuthPanel';
 import { WallView } from './identity/WallView';
 import { VoteQueue } from './identity/VoteQueue';
 import { RunnerPanels } from './identity/RunnerPanels';
@@ -256,6 +256,7 @@ export default function App() {
         </div>
       </nav>
       <StatusStrip />
+      <AuthNotice />
 
       {/* ---------- hero: the thesis, shown live ---------- */}
       <header id="top" className="relative overflow-hidden border-b border-[var(--border)]">

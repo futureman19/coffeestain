@@ -56,6 +56,24 @@ function HandleForm({ onDone }: { onDone: () => void }) {
   );
 }
 
+/** One-line, dismissible notice when a magic-link callback failed (expired / already used link). */
+export function AuthNotice() {
+  const { authError, clearAuthError } = useAuth();
+  if (!authError) return null;
+  return (
+    <div role="alert" className="border-b border-[var(--border)] bg-[var(--bg-deep)]">
+      <div className="container-page flex flex-wrap items-center gap-3 py-2.5 text-sm">
+        <span className="mark" style={{ background: 'var(--red)' }} aria-hidden />
+        <span className="min-w-0 flex-1 text-[var(--text)]">{authError}</span>
+        <button className="btn btn-ghost btn-sm" onClick={() => { clearAuthError(); window.dispatchEvent(new Event('cs-auth-open')); }}>
+          Request a new link
+        </button>
+        <button className="btn btn-ghost btn-sm" onClick={clearAuthError}>Dismiss</button>
+      </div>
+    </div>
+  );
+}
+
 export function AuthPanel() {
   const { ready, me, token, signIn, signOut, refresh } = useAuth();
   const [open, setOpen] = useState(false);
@@ -123,9 +141,9 @@ export function AuthPanel() {
           <div className="flex flex-col gap-3 text-sm">
             <p style={{ color: 'var(--green)' }}>✓ Magic link sent to {email}</p>
             <p className="leading-relaxed text-[var(--text-muted)]">
-              Click the link in that email — it signs you in and drops you back here.
-              No password, no account database to breach. (First email can take a minute;
-              free-tier mail is rate-limited.)
+              Click the link in that email — it opens in a new tab and signs you in there; this page
+              follows automatically. No password, no account database to breach. (First email can take
+              a minute; free-tier mail is rate-limited.) Links are single-use and expire after an hour.
             </p>
             <button onClick={() => setSent(false)} className="btn btn-ghost btn-sm self-start">← use a different email</button>
           </div>
