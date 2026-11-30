@@ -176,7 +176,7 @@ export async function verifyManifest(manifest: Manifest, tx: ChainTx): Promise<V
 
 /** Flip one character of the canonical manifest to demonstrate a real FAIL. */
 export function tamperManifest(manifest: Manifest): Manifest {
-  const clone: Manifest = JSON.parse(JSON.stringify(manifest));
+  const clone: Manifest = structuredClone(manifest);
   if (clone.stains?.length) {
     // Perturb a contribution slot path — any byte change breaks the hash.
     clone.stains[0].slot = clone.stains[0].slot + ' (tampered)';

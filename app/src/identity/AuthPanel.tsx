@@ -30,7 +30,7 @@ function HandleForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (!busy && handle.trim()) void submit(); }}>
       <p className="text-sm leading-relaxed text-[var(--text-muted)]">
         Choose your handle — the part of the mug you hold. It&rsquo;s yours alone:
         lookalikes of existing handles are rejected, so nobody can wear your ring.
@@ -42,7 +42,6 @@ function HandleForm({ onDone }: { onDone: () => void }) {
           id="handle-input"
           value={handle}
           onChange={(e) => setHandle(e.target.value.toLowerCase())}
-          onKeyDown={(e) => { if (e.key === 'Enter') void submit(); }}
           placeholder="your_handle"
           maxLength={24}
           className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-deep)] px-3 py-2 font-mono text-sm outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
@@ -50,10 +49,10 @@ function HandleForm({ onDone }: { onDone: () => void }) {
         {handle && <Avatar seed={handle} size={40} className="shrink-0" />}
       </div>
       {error && <p role="alert" className="font-mono text-xs text-[var(--red)]">{error}</p>}
-      <button onClick={submit} disabled={busy || !handle.trim()} className="btn btn-primary btn-sm self-end">
+      <button type="submit" disabled={busy || !handle.trim()} className="btn btn-primary btn-sm self-end">
         {busy ? 'claiming…' : 'Claim this handle'}
       </button>
-    </div>
+    </form>
   );
 }
 
@@ -131,7 +130,7 @@ export function AuthPanel() {
             <button onClick={() => setSent(false)} className="btn btn-ghost btn-sm self-start">← use a different email</button>
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (!busy && email.trim()) void sendLink(); }}>
             <p className="text-sm leading-relaxed text-[var(--text-muted)]">
               No passwords. We email you a magic link; clicking it signs you in.
               An account lets you claim a handle, adopt your ghost contributions,
@@ -143,15 +142,16 @@ export function AuthPanel() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && email.trim()) void sendLink(); }}
+              autoComplete="email"
+              required
               placeholder="you@example.com"
               className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-deep)] px-3 py-2 text-sm outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
             />
             {error && <p role="alert" className="font-mono text-xs text-[var(--red)]">{error}</p>}
-            <button onClick={sendLink} disabled={busy || !email.trim()} className="btn btn-primary btn-sm self-end">
+            <button type="submit" disabled={busy || !email.trim()} className="btn btn-primary btn-sm self-end">
               {busy ? 'sending…' : 'Send magic link'}
             </button>
-          </div>
+          </form>
         )}
       </div>
     </div>
