@@ -37,7 +37,17 @@
       rel="stylesheet"
     />
     <title>Coffeestain · Proof, not assertion</title>
-  </head>
+  <script>
+      // Set the palette before first paint: saved choice, else the OS preference.
+      (function () {
+        try {
+          var t = localStorage.getItem('cs-theme');
+          if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', t);
+        } catch (e) {}
+      })();
+    </script>
+    </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

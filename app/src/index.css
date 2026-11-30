@@ -5,7 +5,7 @@
    one proof-green for everything that is verified or actionable, and the
    coffee-ring brown reserved for the brand mark. Dark mode is the night shift. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   /* tier 1 — literals */
   --paper-50: #fbfbf9;
@@ -28,25 +28,63 @@
   --screen: #141311; /* widget screens stay dark in both themes */
 
   /* tier 2 — semantic, auto-theming */
-  --bg: light-dark(var(--paper-100), var(--night-900));
-  --bg-deep: light-dark(var(--paper-200), var(--night-950));
-  --surface: light-dark(var(--paper-50), var(--night-800));
-  --surface-2: light-dark(#ffffff, var(--night-700));
-  --border: light-dark(var(--paper-300), var(--night-700));
-  --border-strong: light-dark(var(--ink-900), var(--night-500));
-  --text: light-dark(var(--ink-900), #edece8);
-  --text-muted: light-dark(var(--ink-600), var(--night-500));
-  --accent: light-dark(var(--proof-600), var(--proof-400));
-  --accent-strong: light-dark(#085c2f, #7fe3a3);
-  --on-accent: light-dark(#f4f3ef, #0b0f0c);
+  --bg: var(--paper-100);
+  --bg-deep: var(--paper-200);
+  --surface: var(--paper-50);
+  --surface-2: #ffffff;
+  --border: var(--paper-300);
+  --border-strong: var(--ink-900);
+  --text: var(--ink-900);
+  --text-muted: var(--ink-600);
+  --accent: var(--proof-600);
+  --accent-strong: #085c2f;
+  --on-accent: #f4f3ef;
   /* Primary call-to-action is ink, not green: green stays reserved for proof, liveness and contributions. */
-  --cta: light-dark(var(--ink-900), #edece8);
-  --cta-hover: light-dark(#2b2b29, #ffffff);
-  --on-cta: light-dark(#f4f3ef, var(--night-900));
+  --cta: var(--ink-900);
+  --cta-hover: #2b2b29;
+  --on-cta: #f4f3ef;
   --green: var(--accent);
-  --red: light-dark(var(--danger-600), var(--danger-400));
-  --ring: light-dark(var(--ring-600), var(--ring-400));
-  --glow: light-dark(rgba(10, 115, 59, 0.12), rgba(95, 212, 138, 0.14));
+  --red: var(--danger-600);
+  --ring: var(--ring-600);
+  --glow: rgba(10, 115, 59, 0.12);
+
+  /* type */
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  accent-color: var(--accent);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* Dark palette — driven by <html data-theme="dark"> (set before paint by index.html, toggled by the nav). */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* tier 1 — literals */
+  --screen: #141311; /* widget screens stay dark in both themes */
+
+  /* tier 2 — semantic, auto-theming */
+  --bg: var(--night-900);
+  --bg-deep: var(--night-950);
+  --surface: var(--night-800);
+  --surface-2: var(--night-700);
+  --border: var(--night-700);
+  --border-strong: var(--night-500);
+  --text: #edece8;
+  --text-muted: var(--night-500);
+  --accent: var(--proof-400);
+  --accent-strong: #7fe3a3;
+  --on-accent: #0b0f0c;
+  /* Primary call-to-action is ink, not green: green stays reserved for proof, liveness and contributions. */
+  --cta: #edece8;
+  --cta-hover: #ffffff;
+  --on-cta: var(--night-900);
+  --green: var(--accent);
+  --red: var(--danger-400);
+  --ring: var(--ring-400);
+  --glow: rgba(95, 212, 138, 0.14);
 
   /* type */
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
@@ -363,4 +401,126 @@ body {
   .live-dot-pulse {
     animation: none;
   }
+}
+
+/* ---- projects: catalog cards + project pages ---- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.22rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.badge::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.badge-building,
+.badge-unlocked {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.badge-proposed {
+  color: var(--ring);
+  border-color: color-mix(in srgb, var(--ring) 50%, transparent);
+}
+.badge-shipped {
+  color: var(--text);
+}
+
+.progress {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+  overflow: hidden;
+}
+.progress > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.progress.is-votes > i {
+  background: var(--ring);
+}
+.progress.is-votes[aria-valuenow='0'] > i {
+  background: transparent;
+}
+.progress-big {
+  height: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress > i {
+    transition: none;
+  }
+}
+
+.featured {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: clamp(1.25rem, 2.5vw, 2rem);
+}
+
+.section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.ticket-row {
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+.ticket-row:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.log-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+.log-row:last-child {
+  border-bottom: 1px solid var(--border);
+}
+.log-row svg {
+  flex: none;
+  border-radius: 50%;
+}
+
+.prose-cs p {
+  margin: 0 0 1rem;
+  font-size: 1.02rem;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.prose-cs p:last-child {
+  margin-bottom: 0;
 }

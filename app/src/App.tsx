@@ -9,7 +9,8 @@ import type { EpochEntry } from './verify/verify';
 import { AuthProvider } from './identity/useAuth';
 import { AuthPanel, AuthNotice } from './identity/AuthPanel';
 import { WallView } from './identity/WallView';
-import { VoteQueue } from './identity/VoteQueue';
+import { Catalog } from './projects/Catalog';
+import { ProjectView } from './projects/ProjectView';
 import { RunnerPanels } from './identity/RunnerPanels';
 
 /** Track location.pathname so /verify/<epoch> renders without a router lib. */
@@ -182,11 +183,9 @@ function ThemeToggle({ theme, onClick }: { theme: Theme; onClick: () => void }) 
 }
 
 const NAV: [string, string][] = [
-  ['#shipyard', 'How it works'],
-  ['#vote', 'Vote'],
+  ['#projects', 'Projects'],
   ['#tiers', 'Donate'],
   ['#console', 'Console'],
-  ['#shipped', 'Shipped'],
   ['/verify/1', 'Verify'],
 ];
 
@@ -200,12 +199,16 @@ export default function App() {
       }),
     []
   );
-  const [theme, setTheme] = useState<Theme>(
-    () => (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+  // The palette is driven by <html data-theme> — set before paint by the inline script in
+  // index.html (saved choice, else the OS preference) and persisted here when the user toggles.
+  const [theme, setTheme] = useState<Theme>(() =>
+    typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
   );
 
   useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.style.colorScheme = theme;
+    try { localStorage.setItem('cs-theme', theme); } catch { /* private mode */ }
     // widgets request their theme on load — keep the bridge's default in step with the page
     host.setTheme(theme, widgetTokens(theme));
   }, [theme, host]);
@@ -217,8 +220,19 @@ export default function App() {
   };
 
   const path = usePath();
+  // ?app=<id> scopes the paste console to one project (links from project pages)
+  const consoleApp = useMemo(() => new URLSearchParams(window.location.search).get('app'), []);
   const verifyMatch = path.match(/^\/verify\/(\d+)\/?$/);
   if (verifyMatch) return <VerifyView epoch={Number(verifyMatch[1])} />;
+
+  const projectMatch = path.match(/^\/projects\/([a-z0-9][a-z0-9-]{0,60}[a-z0-9])\/?$/);
+  if (projectMatch) {
+    return (
+      <AuthProvider>
+        <ProjectView host={host} name={projectMatch[1]} theme={theme} toggle={toggle} />
+      </AuthProvider>
+    );
+  }
 
   const handleMatch = path.match(/^\/([a-z0-9_]{3,24})\/?$/);
   if (handleMatch && !RESERVED_PATHS.has(handleMatch[1])) {
@@ -268,16 +282,16 @@ export default function App() {
               Open-source apps, built by the&nbsp;crowd&rsquo;s agents. <span className="text-[var(--accent)]">Marked with proof.</span>
             </h1>
             <p className="lede mt-6 max-w-xl">
-              One app at a time, chosen by community vote. Donors turn spare inference tokens into
-              AI-built widgets, a QA pipeline gates every merge, and each release anchors its
-              provenance on Bitcoin SV.
+              Anyone can propose an app and rally the votes to unlock it. Donors back the ones they
+              like with spare inference tokens; a QA pipeline gates every merge, and each release
+              anchors its provenance on Bitcoin SV.
             </p>
             <p className="mt-5 flex items-start gap-2.5 text-sm text-[var(--text-muted)]">
               <span className="mark mt-[0.5em]" aria-hidden />
               Proof, not assertion. Every contribution leaves its mark.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              <a href="#console" className="btn btn-primary">Claim a batch →</a>
+              <a href="#projects" className="btn btn-primary">Browse projects →</a>
               <a href="#shipyard" className="btn btn-ghost">How the yard works</a>
             </div>
           </div>
@@ -296,16 +310,18 @@ export default function App() {
       <section id="shipyard" className="section">
         <div className="container-page">
           <SectionHead label="The shipyard · four stages" title="From vote to verified release">
-            No roadmap committee, no VC clock. The serial line moves one app at a time — and every
-            component that ships carries a cryptographically verifiable record of how it was made.
+            No roadmap committee, no VC clock, no gatekeeper. Propose an idea, rally the votes to
+            unlock it, and every component that ships carries a cryptographically verifiable record
+            of how it was made.
           </SectionHead>
           <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-            <Step n="01" title="Vote">
-              The community picks the next open-source app to build. Serial, deliberate, one hull at a time.
+            <Step n="01" title="Propose + vote">
+              Anyone proposes an app and shares it. Members vote — one each. At the threshold the
+              project unlocks for tokens on its own; no one has to approve it.
             </Step>
-            <Step n="02" title="Donate widgets">
-              Donors contribute AI-built components by donating spare inference tokens — the model does
-              the labor, the human signs the intent.
+            <Step n="02" title="Donate tokens">
+              Donors back the projects they like with spare inference tokens — their agents build the
+              components, the human signs the intent.
             </Step>
             <Step n="03" title="QA gate">
               AST scan → build → sandboxed headless run → human review. A deterministic merge bot is the
@@ -357,15 +373,15 @@ export default function App() {
         </div>
       </section>
 
-      {/* ---------- vote queue ---------- */}
-      <section id="vote" className="section border-t border-[var(--border)]">
+      {/* ---------- projects (the GoFundMe catalog) ---------- */}
+      <section id="projects" className="section border-t border-[var(--border)]">
         <div className="container-page">
-          <SectionHead label="The vote" title="One hull at a time, chosen by the yard">
-            Every shipmate gets one vote per proposal. Ghosts may vote too — but an unclaimed
-            vote weighs nothing until it has a handle behind it. When the current build ships,
-            the top proposal becomes the next keel.
+          <SectionHead label="Projects · propose, vote, back with tokens" title="Pick a hull. Back it with votes or tokens.">
+            Every project has its own page: the pitch, the work in progress, the people behind it and
+            the proof. Proposals unlock for donated tokens the moment they clear the member-vote
+            threshold — no approval needed.
           </SectionHead>
-          <VoteQueue />
+          <Catalog />
         </div>
       </section>
 
@@ -403,69 +419,7 @@ export default function App() {
             block against the live queue and hands you a claim link — save it, and the contribution finds
             its handle when you register one.
           </SectionHead>
-          <Console />
-        </div>
-      </section>
-
-      {/* ---------- community contributions ---------- */}
-      <section id="shipped" className="section border-t border-[var(--border)]">
-        <div className="container-page">
-          <SectionHead label="Shipped · five community contributions" title="Built by donors, gated by machines">
-            None of these widgets was committed by a maintainer. A donor pasted each through the
-            console, the QA pipeline scanned and sandbox-ran it, and the merge bot shipped it — into
-            the same opaque-origin sandbox as the proof below. Every merged component leaves a ring.
-          </SectionHead>
-          <div className="grid items-stretch gap-5 lg:grid-cols-2">
-            <SlotFrame host={host} slotPath="widgets/ship-progress/index.html" title="ship-progress · CS-003 · first community contribution" height="h-60 sm:h-48" />
-            <div className="card card-hover reveal flex flex-col justify-center gap-4">
-              <h3 className="font-[var(--font-display)] text-xl font-bold tracking-[-0.02em]">Contributed, QA-gated, bot-merged</h3>
-              <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-                Ticket CS-003 went from paste to production without anyone touching{' '}
-                <Code>main</Code> by hand. The contribution is
-                recorded in the ledger; the manifest is anchored on-chain in epoch&nbsp;0.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <span className="chip">ticket CS-003</span>
-                <span className="chip">PR #1 · merged</span>
-                <span className="chip">commit 9c06f0a</span>
-                <span className="chip chip-ok">QA green</span>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <a href={`${REPO}/pull/1`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">View PR #1 ↗</a>
-                <a href={`${REPO}/commit/9c06f0afd73605e0b052694cc38a169fd244c4e3`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">View merge commit ↗</a>
-              </div>
-            </div>
-          </div>
-          <div className="mt-5 grid gap-5 lg:grid-cols-2">
-            <SlotFrame host={host} slotPath="widgets/stain-ticker/index.html" title="contribution-ticker · CS-001 · rotating contribution ticker" />
-            <SlotFrame host={host} slotPath="widgets/ring-gallery/index.html" title="ring-gallery · CS-002 · contributor ring gallery" />
-          </div>
-          <div className="mt-5 grid gap-5 lg:grid-cols-2">
-            <SlotFrame host={host} slotPath="widgets/anchor-chain/index.html" title="anchor-chain · CS-004 · epoch hash-chain explorer" />
-            <SlotFrame host={host} slotPath="widgets/qa-gates/index.html" title="qa-gates · CS-005 · interactive QA gauntlet" />
-          </div>
-          <div className="card reveal mt-5 flex flex-col gap-3">
-            <h3 className="font-[var(--font-display)] text-xl font-bold tracking-[-0.02em]">The queue shipped itself</h3>
-            <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-              CS-001 through CS-005 all ran the same paste &rarr; scan &rarr; sandbox &rarr; bot-merge loop.
-              Epoch 1 chained onto epoch 0: its manifest carries the previous epoch&rsquo;s hash, so the
-              anchors link forward and any edit to history breaks the chain.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <span className="chip">CS-001 · PR #2 · 6089971</span>
-              <span className="chip">CS-002 · PR #3 · 51cd23f</span>
-              <span className="chip">CS-004 · PR #4 · 0bb10cc</span>
-              <span className="chip">CS-005 · PR #5 · 95fa1d0</span>
-              <span className="chip chip-ok">QA green · epochs 0–1 anchored</span>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <a href={`${REPO}/pull/2`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">PR #2 ↗</a>
-              <a href={`${REPO}/pull/3`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">PR #3 ↗</a>
-              <a href={`${REPO}/pull/4`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">PR #4 ↗</a>
-              <a href={`${REPO}/pull/5`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">PR #5 ↗</a>
-            </div>
-          </div>
-          <AnchorCard />
+          <Console appId={consoleApp} />
         </div>
       </section>
 
@@ -497,6 +451,7 @@ export default function App() {
               <span className="font-mono text-[var(--accent)]">{theme}</span>
             </p>
           </div>
+          <AnchorCard />
         </div>
       </section>
 

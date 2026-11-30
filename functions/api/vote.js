@@ -1,10 +1,9 @@
-// POST /api/vote — cast a vote via the cast_vote RPC (one per identity).
-// Body: { app_id?, guest_key? }. app_id defaults to the single active app.
-// A valid user bearer → weight-1 vote bound to auth.uid(); otherwise the
-// guest_key records a weight-0 ghost vote (upgraded when the ghost signs up
-// and votes again). The RPC is idempotent per identity, so repeat votes are
-// safe and apps.votes is always recomputed from the votes table.
-import { sb, json, checkRate, bearerFrom } from '../lib/stain.mjs';
+// POST /api/vote — cast a vote via the cast_vote RPC (one per member).
+// Body: { app_id }. Voting is MEMBERS-ONLY (owner rule, 2026-11-30): the caller
+// must be signed in with a claimed handle, so the threshold can only ever be
+// reached by real members — no guest / 0-weight votes are accepted any more.
+// The RPC is idempotent per identity; apps.votes is recomputed from the votes table.
+import { sb, json, checkRate, bearerFrom, authUser } from '../lib/stain.mjs';
 
 export async function onRequest({ request, env }) {
   if (request.method !== 'POST') return json({ error: 'POST only' }, { status: 405 });
@@ -14,26 +13,22 @@ export async function onRequest({ request, env }) {
   try {
     let body = {};
     try { body = (await request.json()) || {}; } catch { /* body optional */ }
-    let appId = body.app_id;
-    if (!appId) {
-      const apps = await sb(env, 'apps?status=eq.active&select=id&order=created_at.asc&limit=1');
-      appId = apps?.[0]?.id;
-    }
-    if (!appId) return json({ error: 'no active app' }, { status: 404 });
+    const appId = typeof body.app_id === 'string' ? body.app_id : '';
+    if (!appId) return json({ error: 'app_id required' }, { status: 400 });
 
     const userToken = bearerFrom(request);
-    const guestKey = typeof body.guest_key === 'string' ? body.guest_key.slice(0, 64) : null;
-    if (!userToken && !guestKey) return json({ error: 'signed-out votes need a guest_key' }, { status: 400 });
+    if (!userToken) return json({ error: 'sign in to vote — votes are members-only', code: 'signin' }, { status: 401 });
+    const user = await authUser(env, userToken);
+    const prof = await sb(env, `profiles?id=eq.${user.id}&select=handle&limit=1`);
+    const handle = Array.isArray(prof) && prof[0] ? prof[0].handle : null;
+    if (!handle) return json({ error: 'pick a handle first — votes are members-only', code: 'handle' }, { status: 403 });
 
-    // Forward the user JWT when present so cast_vote sees auth.uid();
-    // otherwise the service key runs it as a guest vote.
-    const res = await sb(env, 'rpc/cast_vote', {
-      method: 'POST',
-      body: { p_app: appId, p_guest_key: guestKey },
-      ...(userToken ? { auth: userToken } : {}),
-    });
-    return json({ ok: true, app_id: appId, votes: res, counted: !!userToken });
+    // Forward the user JWT so cast_vote sees auth.uid() and counts weight 1.
+    const res = await sb(env, 'rpc/cast_vote', { method: 'POST', body: { p_app: appId, p_guest_key: null }, auth: userToken });
+    return json({ ok: true, app_id: appId, votes: res, counted: true, handle });
   } catch (e) {
-    return json({ error: String(e.message || e).slice(0, 300) }, { status: 500 });
+    const msg = String(e.message || e);
+    if (/auth verify failed/.test(msg)) return json({ error: 'sign in to vote — votes are members-only', code: 'signin' }, { status: 401 });
+    return json({ error: msg.slice(0, 300) }, { status: 500 });
   }
 }

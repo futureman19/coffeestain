@@ -13,6 +13,7 @@ import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm';
 
 const W = 1200, H = 630;
 const HANDLE_RE = /^([a-z0-9_]{3,24})\.png$/;
+const PROJECT_RE = /^project-([a-z0-9](?:[a-z0-9-]{1,60}[a-z0-9])?)\.png$/;
 
 let wasmReady = null;   // module-level: one init per isolate
 let fontCache = null;
@@ -75,9 +76,74 @@ function buildSvg({ handle, count, ships, epochs, txid }) {
 </svg>`;
 }
 
+// ---- project share card (the GoFundMe page) ----
+function wrap(text, maxChars, maxLines = 2) {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    if ((cur + ' ' + w).trim().length > maxChars && cur) { lines.push(cur); cur = w; if (lines.length === maxLines) break; }
+    else cur = (cur + ' ' + w).trim();
+  }
+  if (lines.length < maxLines && cur) lines.push(cur);
+  if (lines.length === maxLines) {
+    // mark truncation
+    const joined = lines.join(' ');
+    if (joined.length < String(text).trim().length - 2) lines[maxLines - 1] = lines[maxLines - 1].replace(/[.,;:!?]?$/, '') + '…';
+  }
+  return lines;
+}
+
+export function stageLine(app) {
+  const votes = app.votes ?? 0;
+  const c = app.counts || {};
+  if (app.stage === 'building') return `On the slipway · ${c.shipped ?? 0} of ${c.planned ?? 0} components shipped · ▲ ${votes} votes`;
+  if (app.stage === 'unlocked') return `Unlocked · open for tokens · ▲ ${votes} votes · ${c.planned ?? 0} component${(c.planned ?? 0) === 1 ? '' : 's'} to build`;
+  if (app.stage === 'shipped') return `Launched · ${c.shipped ?? 0} components · anchored on Bitcoin SV`;
+  return `Proposed · ${votes} of ${app.threshold ?? 5} votes to unlock`;
+}
+
+function buildProjectSvg({ app, line }) {
+  const name = app.name.length > 30 ? app.name.slice(0, 29) + '…' : app.name;
+  const [l1, l2] = wrap(app.description || '', 62, 2);
+  const stageColor = { building: '#e0a54f', unlocked: '#7fb069', proposed: '#e0a54f', shipped: '#7fb069' }[app.stage] || '#e0a54f';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+<defs>
+  <radialGradient id="glow" cx="30%" cy="35%" r="75%">
+    <stop offset="0%" stop-color="#2e2115"/>
+    <stop offset="100%" stop-color="#120c07"/>
+  </radialGradient>
+</defs>
+<rect width="${W}" height="${H}" fill="url(#glow)"/>
+<rect x="0" y="0" width="${W}" height="${H}" fill="none"/>
+<rect x="0" y="0" width="${W}" height="6" fill="#d08c34"/>
+
+<!-- wordmark -->
+<g transform="translate(1004, 66) scale(0.52) translate(-50,-50)">${ringSvgGroup('coffeestain')}</g>
+<text x="1104" y="76" font-family="Fraunces" font-size="30" font-weight="600" fill="#f4ece1" text-anchor="end" letter-spacing="1">COFFEESTAIN</text>
+<text x="96" y="76" font-family="Inter" font-size="22" fill="#bda88d" letter-spacing="3">PROJECT</text>
+
+<!-- name + pitch -->
+<text x="96" y="232" font-family="Fraunces" font-size="${name.length > 22 ? 60 : 76}" font-weight="600" fill="#f4ece1">${esc(name)}</text>
+<text x="96" y="300" font-family="Inter" font-size="30" fill="#e0a54f">${esc(l1 || '')}</text>
+${l2 ? `<text x="96" y="340" font-family="Inter" font-size="30" fill="#e0a54f">${esc(l2)}</text>` : ''}
+
+<!-- stage line -->
+<line x1="96" y1="404" x2="1104" y2="404" stroke="#3d2c1a" stroke-width="2"/>
+<text x="96" y="462" font-family="Inter" font-size="30" font-weight="600" fill="${stageColor}">${esc(line)}</text>
+
+<!-- footer -->
+<line x1="96" y1="516" x2="1104" y2="516" stroke="#3d2c1a" stroke-width="2"/>
+<text x="96" y="566" font-family="Inter" font-size="24" fill="#bda88d">coffeestain.app/projects/${esc(app.name)}</text>
+<text x="1104" y="566" font-family="Inter" font-size="24" fill="#bda88d" text-anchor="end">propose · vote · donate tokens · proof, not assertion</text>
+</svg>`;
+}
+
 export async function onRequest({ request, env, params }) {
   if (request.method !== 'GET') return json({ error: 'GET only' }, { status: 405 });
   const seg = Array.isArray(params?.path) ? params.path.join('/') : String(params?.path ?? '');
+  const pm = PROJECT_RE.exec(seg);
+  if (pm) return await projectCard(request, env, pm[1]);
   const m = HANDLE_RE.exec(seg);
   if (!m) return json({ error: 'expected /api/og/<handle>.png' }, { status: 400 });
   const handle = m[1];
@@ -130,6 +196,38 @@ export async function onRequest({ request, env, params }) {
         'Cache-Control': 'public, max-age=300, s-maxage=3600',
         'X-Handle': handle,
       },
+    });
+  } catch (e) {
+    return json({ error: String(e?.message || e).slice(0, 300) }, { status: 500 });
+  }
+}
+
+// GET /api/og/project-<name>.png — share card for a project page.
+async function projectCard(request, env, name) {
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (await checkRate(env, `og:${ip}`, 60, 60_000)) return json({ error: 'rate limited' }, { status: 429 });
+  try {
+    const rows = await sb(env, `apps?name=eq.${encodeURIComponent(name)}&select=*&limit=1`);
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row) return json({ error: 'no such project' }, { status: 404 });
+    const tickets = await sb(env, `tickets?app_id=eq.${row.id}&select=status`);
+    const t = Array.isArray(tickets) ? tickets : [];
+    const merged = t.filter((x) => x.status === 'merged').length;
+    const planned = t.filter((x) => x.status !== 'rejected').length;
+    const threshold = Number(env.VOTE_THRESHOLD ?? 5) || 5;
+    const eligible = row.status === 'active' || (row.status === 'proposed' && (row.votes ?? 0) >= threshold);
+    const stage = row.status === 'active' ? 'building' : row.status === 'shipped' ? 'shipped' : eligible ? 'unlocked' : 'proposed';
+    const app = { name: row.name, description: row.description || '', votes: row.votes ?? 0, threshold, stage, counts: { shipped: merged, planned } };
+    const origin = new URL(request.url).origin;
+    await ensureRuntime(env, origin);
+    const svg = buildProjectSvg({ app, line: stageLine(app) });
+    const resvg = new Resvg(svg, {
+      background: '#120c07',
+      fitTo: { mode: 'width', value: W },
+      font: { fontBuffers: fontCache, defaultFontFamily: 'Inter', defaultFontSize: 24 },
+    });
+    return new Response(resvg.render().asPng(), {
+      headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300, s-maxage=3600', 'X-Project': row.name },
     });
   } catch (e) {
     return json({ error: String(e?.message || e).slice(0, 300) }, { status: 500 });

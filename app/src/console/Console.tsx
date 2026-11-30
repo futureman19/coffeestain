@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../identity/useAuth';
-import { guestKey } from '../lib/supabase';
+import { useVote } from '../projects/useVote';
 
 /* ---------- types (mirror the API responses) ---------- */
 interface AppRow {
@@ -144,8 +144,8 @@ export function ClaimBanner() {
 }
 
 /* ---------- the paste console ---------- */
-export default function Console() {
-  const { token } = useAuth();
+export default function Console({ appId = null }: { appId?: string | null } = {}) {
+  const { vote: castVote, busy: voting } = useVote();
   const [batch, setBatch] = useState<BatchResp | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -160,7 +160,7 @@ export default function Console() {
     setError(null);
     setResults(null);
     try {
-      const r = await fetch('/api/batch?app=current');
+      const r = await fetch(`/api/batch?app=${encodeURIComponent(appId ?? 'current')}`);
       const d: BatchResp = await r.json();
       if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
       setBatch(d);
@@ -170,7 +170,7 @@ export default function Console() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [appId]);
 
   const copyPrompt = useCallback(async () => {
     if (!batch?.prompt) return;
@@ -195,20 +195,12 @@ export default function Console() {
   const vote = useCallback(async () => {
     if (!batch?.app?.id) return;
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = ['B', 'earer ', token].join('');
-      const r = await fetch('/api/vote', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ app_id: batch.app.id, guest_key: guestKey() }),
-      });
-      const d = await r.json();
-      if (r.ok && typeof d.votes === 'number') setVotes(d.votes);
-      else setError(d.error || 'vote failed');
-    } catch {
-      setError('vote failed (network)');
+      const v = await castVote(batch.app.id);
+      if (typeof v === 'number') setVotes(v);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     }
-  }, [batch, token]);
+  }, [batch, castVote]);
 
   const submit = useCallback(async () => {
     setSubmitting(true);
@@ -263,7 +255,7 @@ export default function Console() {
           <>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="chip" style={{ color: 'var(--accent)' }}>app: {batch.app.name}</span>
-              <button onClick={vote} className="chip hover:border-[var(--accent)]" title="Vote for the current app">
+              <button onClick={() => void vote()} disabled={voting} className="chip hover:border-[var(--accent)]" title="Vote for this project (members only)">
                 ▲ {votes ?? batch.app.votes} votes
               </button>
               {batch.tickets.map((t) => (
