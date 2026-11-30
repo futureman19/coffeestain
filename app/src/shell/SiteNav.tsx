@@ -72,6 +72,8 @@ export function SiteFooter() {
           <a href="https://coffeestain-eosin.vercel.app" className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">
             System diagram
           </a>
+          <a href="/privacy" className="btn btn-ghost btn-sm">Privacy</a>
+          <a href="/terms" className="btn btn-ghost btn-sm">Terms</a>
         </div>
       </div>
     </footer>

@@ -13,6 +13,7 @@ import { Catalog } from './projects/Catalog';
 import { ProjectView } from './projects/ProjectView';
 import { FloatingMug } from './mug/FloatingMug';
 import { RunnerPanels } from './identity/RunnerPanels';
+import { LegalPage } from './shell/Legal';
 
 /** Track location.pathname so /verify/<epoch> renders without a router lib. */
 function usePath() {
@@ -27,7 +28,7 @@ function usePath() {
 
 const REPO = 'https://github.com/futureman19/coffeestain';
 /** Path segments that can never be a handle route. */
-const RESERVED_PATHS = new Set(['verify', 'api', 'anchors', 'assets', 'console', 'functions', 'og', 'index.html']);
+const RESERVED_PATHS = new Set(['verify', 'api', 'anchors', 'assets', 'console', 'functions', 'og', 'index.html', 'privacy', 'terms']);
 
 type Theme = 'light' | 'dark';
 /** Design tokens handed to widgets over the bridge, per theme. */
@@ -194,6 +195,15 @@ export default function App() {
   const consoleApp = useMemo(() => new URLSearchParams(window.location.search).get('app'), []);
   const verifyMatch = path.match(/^\/verify\/(\d+)\/?$/);
   if (verifyMatch) return <VerifyView epoch={Number(verifyMatch[1])} />;
+
+  const legalMatch = path.match(/^\/(privacy|terms)\/?$/);
+  if (legalMatch) {
+    return (
+      <AuthProvider>
+        <LegalPage page={legalMatch[1] as 'privacy' | 'terms'} theme={theme} toggle={toggle} />
+      </AuthProvider>
+    );
+  }
 
   const projectMatch = path.match(/^\/projects\/([a-z0-9][a-z0-9-]{0,60}[a-z0-9])\/?$/);
   if (projectMatch) {
@@ -370,7 +380,8 @@ export default function App() {
             <Tier name="Stable" cmd="npx coffeestain connect">
               A local runner pulls from the durable queue and drives <span className="font-mono text-xs">codex</span>,{' '}
               <span className="font-mono text-xs">claude</span> or <span className="font-mono text-xs">copilot</span>{' '}
-              in one-shot runs. Sleeps when your quota does; revives with one click.
+              in one-shot runs. Sleeps when your quota does; revives with one click.{' '}
+              <span className="chip align-middle">coming soon</span>
             </Tier>
             <Tier name="Agent" cmd="wallet · mcp">
               Full autopilot: Dogfood wallet, MCP integration, and signed receipts settled on-chain —
@@ -440,6 +451,8 @@ export default function App() {
             <a href="https://coffeestain-eosin.vercel.app" className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">
               System diagram
             </a>
+            <a href="/privacy" className="btn btn-ghost btn-sm">Privacy</a>
+            <a href="/terms" className="btn btn-ghost btn-sm">Terms</a>
           </div>
         </div>
       </footer>
