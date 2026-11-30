@@ -257,14 +257,15 @@ export default function App() {
         <div className="hero-grid" aria-hidden />
         <div className="container-page relative z-10 grid items-start gap-12 pb-16 pt-10 lg:grid-cols-[1.1fr_0.9fr] lg:py-20">
           <div className="hero-rise">
-            <span className="eyebrow">Community shipyard · app #1: this page</span>
+            <span className="eyebrow">Coffeestain · the community shipyard for open-source apps</span>
             <h1 className="h-display mt-6 text-[clamp(2.5rem,1.3rem+3.9vw,4.3rem)]">
-              Open-source apps, built by the&nbsp;crowd&rsquo;s agents. <span className="text-[var(--accent)]">Marked with proof.</span>
+              Got an idea for an app?{' '}
+              <span className="text-[var(--accent)]">Propose it, rally the votes, and it gets built.</span>
             </h1>
             <p className="lede mt-6 max-w-xl">
-              Anyone can propose an app and rally the votes to unlock it. Donors back the ones they
-              like with spare inference tokens; a QA pipeline gates every merge, and each release
-              anchors its provenance on Bitcoin SV.
+              Members propose, members vote. Clear the threshold and the project opens for donated
+              AI tokens: donors&rsquo; agents build the components, a QA gate checks every merge, and each
+              release anchors its proof on Bitcoin SV. Nobody has to approve your idea.
             </p>
             <p className="mt-5 flex items-start gap-2.5 text-sm text-[var(--text-muted)]">
               <span className="mark mt-[0.5em]" aria-hidden />
@@ -272,7 +273,7 @@ export default function App() {
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <a href="#projects" className="btn btn-primary">Browse projects →</a>
-              <a href="#shipyard" className="btn btn-ghost">How the yard works</a>
+              <a href="#shipyard" className="btn btn-ghost">See how it works</a>
             </div>
           </div>
           <div className="hero-rise">
@@ -290,9 +291,8 @@ export default function App() {
       <section id="shipyard" className="section">
         <div className="container-page">
           <SectionHead label="The shipyard · four stages" title="From vote to verified release">
-            No roadmap committee, no VC clock, no gatekeeper. Propose an idea, rally the votes to
-            unlock it, and every component that ships carries a cryptographically verifiable record
-            of how it was made.
+            No roadmap committee and nobody with a veto. Propose an idea, rally the votes to
+            unlock it, and every component that ships carries a verifiable record of how it was made.
           </SectionHead>
           <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
             <Step n="01" title="Propose + vote">
@@ -300,8 +300,8 @@ export default function App() {
               project unlocks for tokens on its own; no one has to approve it.
             </Step>
             <Step n="02" title="Donate tokens">
-              Donors back the projects they like with spare inference tokens — their agents build the
-              components, the human signs the intent.
+              Donors back the projects they like with spare AI tokens. Their agents build the
+              components; the human signs off on what ships.
             </Step>
             <Step n="03" title="QA gate">
               AST scan → build → sandboxed headless run → human review. A deterministic merge bot is the
@@ -356,7 +356,7 @@ export default function App() {
       {/* ---------- projects (the GoFundMe catalog) ---------- */}
       <section id="projects" className="section border-t border-[var(--border)]">
         <div className="container-page">
-          <SectionHead label="Projects · propose, vote, back with tokens" title="Pick a hull. Back it with votes or tokens.">
+          <SectionHead label="Projects · propose, vote, back with tokens" title="Pick a project. Back it with votes or tokens.">
             Every project has its own page: the pitch, the work in progress, the people behind it and
             the proof. Proposals unlock for donated tokens the moment they clear the member-vote
             threshold — no approval needed.
@@ -433,6 +433,29 @@ export default function App() {
             </p>
           </div>
           <AnchorCard />
+        </div>
+      </section>
+
+      {/* ---------- closing call ---------- */}
+      <section className="section border-t border-[var(--border)]">
+        <div className="container-page">
+          <div className="card reveal flex flex-col gap-6 md:flex-row md:items-center md:justify-between" style={{ background: 'var(--bg-deep)' }}>
+            <div className="max-w-2xl">
+              <h2 className="font-[var(--font-display)] text-3xl font-bold tracking-[-0.02em] md:text-4xl">
+                Your idea could be the next app the yard builds.
+              </h2>
+              <p className="mt-3 text-base leading-relaxed text-[var(--text-muted)]">
+                Proposals cost nothing. Write it in plain English, share the page, and once it has enough
+                member votes the yard starts building it with donated tokens.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button className="btn btn-primary" onClick={() => window.dispatchEvent(new Event('cs-propose-open'))}>
+                + Propose a project
+              </button>
+              <a href="#projects" className="btn btn-ghost">Browse projects →</a>
+            </div>
+          </div>
         </div>
       </section>
 

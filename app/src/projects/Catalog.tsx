@@ -113,6 +113,12 @@ export function Catalog() {
   const [data, setData] = useState<{ threshold: number; apps: Project[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [proposeOpen, setProposeOpen] = useState(false);
+  // the landing page's closing call opens the same dialog
+  useEffect(() => {
+    const open = () => setProposeOpen(true);
+    window.addEventListener('cs-propose-open', open);
+    return () => window.removeEventListener('cs-propose-open', open);
+  }, []);
   const [busyId, setBusyId] = useState<string | null>(null);
   const { vote } = useVote();
 
