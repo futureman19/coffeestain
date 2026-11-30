@@ -6,7 +6,8 @@ export function LegalPage({ page, theme, toggle }: { page: 'privacy' | 'terms'; 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <SiteNav theme={theme} toggle={toggle} />
-      <main className="container-page max-w-3xl py-14 md:py-20">
+      <main className="container-page py-14 md:py-20">
+        <div className="mx-auto w-full max-w-[760px]">
         <p className="eyebrow mb-3">{page === 'privacy' ? 'Privacy' : 'Terms'}</p>
         <h1 className="font-[var(--font-display)] text-4xl font-bold tracking-[-0.02em] md:text-5xl">
           {page === 'privacy' ? 'What we keep, and what we don’t.' : 'The short version of the rules.'}
@@ -21,6 +22,7 @@ export function LegalPage({ page, theme, toggle }: { page: 'privacy' | 'terms'; 
               <div className="mt-3 flex flex-col gap-3 text-[15px] leading-relaxed text-[var(--text-muted)]">{body}</div>
             </section>
           ))}
+        </div>
         </div>
       </main>
       <SiteFooter />
