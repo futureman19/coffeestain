@@ -1,52 +1,66 @@
 @import "tailwindcss";
 
-/* ============ Design tokens ============ */
+/* ============ Design tokens — "yard paper" ============
+   A shipyard runs on drafting paper: ink on light stock, hairline rules,
+   one proof-green for everything that is verified or actionable, and the
+   coffee-ring brown reserved for the brand mark. Dark mode is the night shift. */
 :root {
   color-scheme: light dark;
 
   /* tier 1 — literals */
-  --coffee-950: #0c0704;
-  --coffee-900: #120c07;
-  --coffee-850: #1a120a;
-  --coffee-800: #221810;
-  --coffee-700: #2e2115;
-  --coffee-600: #3d2c1a;
-  --cream-50: #fdf9f3;
-  --cream-100: #f6efe6;
-  --cream-200: #ece0d0;
-  --cream-300: #ddccb6;
-  --cream-400: #bda88d;
-  --caramel-400: #e0a54f;
-  --caramel-500: #d08c34;
-  --caramel-600: #a5641d;
-  --stain-green: #7fb069;
-  --stain-green-deep: #4f8a3d;
+  --paper-50: #fbfbf9;
+  --paper-100: #f4f3ef;
+  --paper-200: #e9e8e3;
+  --paper-300: #dbd9d3;
+  --ink-900: #111110;
+  --ink-600: #5c5a55;
+  --night-950: #0a0a09;
+  --night-900: #0f0f0e;
+  --night-800: #171716;
+  --night-700: #262624;
+  --night-500: #9a978f;
+  --proof-600: #0a733b;
+  --proof-400: #5fd48a;
+  --ring-600: #7a4a21;
+  --ring-400: #c98a55;
+  --danger-600: #b3402a;
+  --danger-400: #e07a5f;
+  --screen: #141311; /* widget screens stay dark in both themes */
 
   /* tier 2 — semantic, auto-theming */
-  --bg: light-dark(var(--cream-100), var(--coffee-900));
-  --bg-deep: light-dark(var(--cream-200), var(--coffee-950));
-  --surface: light-dark(var(--cream-50), var(--coffee-800));
-  --surface-2: light-dark(#fff, var(--coffee-700));
-  --border: light-dark(var(--cream-300), var(--coffee-600));
-  --text: light-dark(#2a1d10, #f4ece1);
-  --text-muted: light-dark(#6f5b45, var(--cream-400));
-  --accent: light-dark(var(--caramel-600), var(--caramel-400));
-  --accent-strong: light-dark(#8a5316, var(--caramel-500));
-  --green: light-dark(var(--stain-green-deep), var(--stain-green));
-  --red: light-dark(#b3402a, #e07a5f);
-  --glow: light-dark(rgba(165, 100, 29, 0.14), rgba(208, 140, 52, 0.16));
+  --bg: light-dark(var(--paper-100), var(--night-900));
+  --bg-deep: light-dark(var(--paper-200), var(--night-950));
+  --surface: light-dark(var(--paper-50), var(--night-800));
+  --surface-2: light-dark(#ffffff, var(--night-700));
+  --border: light-dark(var(--paper-300), var(--night-700));
+  --border-strong: light-dark(var(--ink-900), var(--night-500));
+  --text: light-dark(var(--ink-900), #edece8);
+  --text-muted: light-dark(var(--ink-600), var(--night-500));
+  --accent: light-dark(var(--proof-600), var(--proof-400));
+  --accent-strong: light-dark(#085c2f, #7fe3a3);
+  --on-accent: light-dark(#f4f3ef, #0b0f0c);
+  /* Primary call-to-action is ink, not green: green stays reserved for proof, liveness and contributions. */
+  --cta: light-dark(var(--ink-900), #edece8);
+  --cta-hover: light-dark(#2b2b29, #ffffff);
+  --on-cta: light-dark(#f4f3ef, var(--night-900));
+  --green: var(--accent);
+  --red: light-dark(var(--danger-600), var(--danger-400));
+  --ring: light-dark(var(--ring-600), var(--ring-400));
+  --glow: light-dark(rgba(10, 115, 59, 0.12), rgba(95, 212, 138, 0.14));
 
   /* type */
-  --font-display: "Fraunces", ui-serif, Georgia, serif;
-  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   accent-color: var(--accent);
+  scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 4.5rem;
 }
 
 body {
@@ -61,7 +75,12 @@ body {
 
 ::selection {
   background: var(--accent);
-  color: var(--coffee-950);
+  color: var(--on-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .font-mono {
@@ -71,65 +90,84 @@ body {
 /* ============ Layout primitives ============ */
 .container-page {
   width: 100%;
-  max-width: 72rem;
+  max-width: 76rem;
   margin-inline: auto;
   padding-inline: 1.25rem;
 }
 
 .section {
-  padding-block: clamp(4rem, 10vw, 7.5rem);
+  padding-block: clamp(4rem, 9vw, 7rem);
 }
 
+/* Section header: label + display on the left, lede on the right.
+   50/50 with the same gutter as the four-step grid, so the lede's left edge
+   lands exactly on column 3 below it. The lede's first line sits level with
+   the headline's top (eyebrow height + its margin). */
+.section-head {
+  display: grid;
+  gap: 1.25rem 2rem;
+  margin-bottom: clamp(2.25rem, 5vw, 3.5rem);
+}
+
+@media (min-width: 64rem) {
+  .section-head {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .section-head > .lede {
+    padding-top: 1.875rem;
+  }
+}
+
+/* Mono label in sentence case — carries a real datum, no decorative dash. */
 .eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-.eyebrow::before {
-  content: "";
-  width: 1.75rem;
-  height: 1px;
-  background: currentColor;
+  letter-spacing: 0.01em;
+  color: var(--text-muted);
 }
 
 .h-display {
   font-family: var(--font-display);
-  font-optical-sizing: auto;
-  font-weight: 650;
-  line-height: 1.04;
-  letter-spacing: -0.015em;
+  font-weight: 800;
+  font-variation-settings: "opsz" 96;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
   text-wrap: balance;
   margin: 0;
 }
 
 .lede {
   color: var(--text-muted);
-  font-size: clamp(1.02rem, 1rem + 0.4vw, 1.2rem);
-  line-height: 1.65;
+  font-size: clamp(1.02rem, 1rem + 0.35vw, 1.17rem);
+  line-height: 1.55;
   text-wrap: pretty;
+}
+
+/* The mark: a small proof-green square. */
+.mark {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--accent);
+  flex-shrink: 0;
 }
 
 /* ============ Components ============ */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 18px;
-  corner-shape: squircle;
+  border-radius: 10px;
   padding: 1.5rem;
-  transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+  transition: border-color 0.2s ease;
 }
 
 .card-hover:hover {
-  border-color: var(--accent);
-  transform: translateY(-3px);
-  box-shadow: 0 14px 40px -18px var(--glow), 0 0 0 1px var(--glow);
+  border-color: var(--border-strong);
 }
 
 .btn {
@@ -137,28 +175,34 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 999px;
-  padding: 0.7rem 1.4rem;
+  border-radius: 6px;
+  padding: 0.68rem 1.15rem;
+  font-family: var(--font-body);
   font-size: 0.92rem;
   font-weight: 600;
+  letter-spacing: -0.005em;
   border: 1px solid transparent;
   cursor: pointer;
   text-decoration: none;
-  transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 
-.btn:active {
-  transform: scale(0.98);
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
-  color: #fff8ec;
-  box-shadow: 0 8px 24px -10px var(--glow);
+  background: var(--cta);
+  color: var(--on-cta);
 }
 
-.btn-primary:hover {
-  filter: brightness(1.07);
+.btn-primary:hover:not(:disabled) {
+  background: var(--cta-hover);
 }
 
 .btn-ghost {
@@ -168,13 +212,19 @@ body {
 }
 
 .btn-ghost:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--border-strong);
 }
 
 .btn-sm {
-  padding: 0.45rem 0.9rem;
+  padding: 0.42rem 0.8rem;
   font-size: 0.8rem;
+  border-radius: 5px;
+}
+
+.btn-icon {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
 }
 
 .chip {
@@ -183,68 +233,89 @@ body {
   gap: 0.4rem;
   border: 1px solid var(--border);
   background: var(--surface);
-  border-radius: 999px;
-  padding: 0.3rem 0.8rem;
+  border-radius: 4px;
+  padding: 0.3rem 0.6rem;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
+  line-height: 1.2;
   color: var(--text-muted);
 }
 
+/* Status is carried by tint and border, never by text colour alone. */
+.chip-ok {
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 9%, var(--surface));
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--border));
+}
+
 .nav-blur {
-  backdrop-filter: blur(14px) saturate(1.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  background: color-mix(in oklab, var(--bg) 78%, transparent);
-  border-bottom: 1px solid color-mix(in oklab, var(--border) 55%, transparent);
+  backdrop-filter: blur(12px) saturate(1.3);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  background: color-mix(in oklab, var(--bg) 84%, transparent);
+  border-bottom: 1px solid var(--border);
 }
 
-.grad-text {
-  background: linear-gradient(120deg, var(--accent) 10%, var(--green) 90%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+/* Status strip: fades out at the right edge instead of clipping mid-word on narrow screens. */
+.status-strip {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 2rem), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 2rem), transparent 100%);
 }
 
-/* hero ambient glow */
-.hero-glow {
-  position: absolute;
-  inset-inline-start: 50%;
-  translate: -50% 0;
-  top: -18rem;
-  width: min(58rem, 120vw);
-  height: 38rem;
-  pointer-events: none;
-  background:
-    radial-gradient(closest-side ellipse at 38% 42%, var(--glow), transparent 72%),
-    radial-gradient(closest-side ellipse at 66% 58%, color-mix(in oklab, var(--green) 12%, transparent), transparent 70%);
-  filter: blur(8px);
-  z-index: 0;
+/* Brand mark: the coffee ring — a thin ring with one heavier arc. */
+.brand-mark {
+  display: block;
+  height: 1.5rem;
+  width: 1.5rem;
+  flex-shrink: 0;
 }
 
-/* coffee-ring stain (pure CSS, layered on the hero art) */
+.brand-word {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.1rem;
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+
+/* Legacy class kept for hand-drawn ring accents: a CSS coffee ring. */
 .stain-ring {
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 34% 30%, transparent 52%, color-mix(in oklab, var(--accent) 34%, transparent) 53%, transparent 62%),
-    radial-gradient(circle at 62% 70%, transparent 44%, color-mix(in oklab, var(--accent) 22%, transparent) 45%, transparent 58%);
-  filter: blur(0.4px);
+  border: 2.5px solid var(--ring);
+  box-shadow:
+    inset 0 0 0 2px var(--bg),
+    inset 0 0 0 3.5px color-mix(in oklab, var(--ring) 45%, transparent);
+}
+
+/* Hero: drafting-paper grid under the headline, fading toward the fold and
+   out toward the instrument so hairlines never double up under the frame. */
+.hero-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--border) 75%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--border) 75%, transparent) 1px, transparent 1px);
+  background-size: 2rem 2rem;
+  /* snap the grid to the content's left margin so the paper means something */
+  background-position: calc(max(0px, (100% - 76rem) / 2) + 1.25rem) top;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 100%), linear-gradient(to right, #000 52%, transparent 92%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 100%), linear-gradient(to right, #000 52%, transparent 92%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 /* ============ Motion ============ */
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(26px);
+    transform: translateY(18px);
   }
 }
 
-@keyframes steam {
-  0% { transform: translateY(0) scaleX(1); opacity: 0; }
-  18% { opacity: 0.5; }
-  100% { transform: translateY(-5.5rem) scaleX(1.5); opacity: 0; }
-}
-
-@keyframes spin-slow {
-  to { transform: rotate(360deg); }
+@keyframes pulse-dot {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 60%, transparent); }
+  70% { box-shadow: 0 0 0 0.4rem transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
 }
 
 .hero-rise > * {
@@ -261,12 +332,17 @@ body {
   .hero-rise > *:nth-child(5) { animation-delay: 0.45s; }
 }
 
-.steam-wisp {
-  animation: steam 4.2s ease-in-out infinite;
+.live-dot {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
 }
 
-.slow-spin {
-  animation: spin-slow 90s linear infinite;
+.live-dot-pulse {
+  animation: pulse-dot 2s ease-out infinite;
 }
 
 /* Scroll-entry reveals: native scroll-driven animation where supported.
@@ -284,8 +360,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .hero-rise > *,
-  .steam-wisp,
-  .slow-spin {
+  .live-dot-pulse {
     animation: none;
   }
 }

@@ -3,6 +3,7 @@
 // provenance, "poured by hand" mark for paste-console contributions.
 import { useEffect, useState } from 'react';
 import { Avatar } from './avatar';
+import { Brand } from '../shell/Brand';
 import { supabase } from '../lib/supabase';
 
 interface WallEntry {
@@ -161,11 +162,8 @@ export function WallView({ handle }: { handle: string }) {
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <nav className="nav-blur sticky top-0 z-50">
-        <div className="container-page flex h-16 items-center justify-between gap-4">
-          <a href="/" className="flex items-center gap-2.5 no-underline">
-            <span className="stain-ring block h-6 w-6 border border-[var(--accent)] bg-[var(--bg-deep)]" aria-hidden />
-            <span className="font-[var(--font-display)] text-lg font-semibold tracking-tight text-[var(--text)]">Coffeestain</span>
-          </a>
+        <div className="container-page flex h-14 items-center justify-between gap-4">
+          <Brand href="/" />
           <a href="/#console" className="btn btn-ghost btn-sm">Contribute</a>
         </div>
       </nav>

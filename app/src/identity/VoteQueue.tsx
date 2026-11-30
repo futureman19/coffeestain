@@ -74,7 +74,7 @@ export function VoteQueue() {
             onClick={() => void vote(a)}
             disabled={busy === a.id || !!voted[a.id]}
             className="btn btn-sm"
-            style={{ background: voted[a.id] ? 'var(--surface-2)' : 'var(--accent)', color: voted[a.id] ? 'var(--text-muted)' : '#fff', border: '1px solid var(--border)' }}
+            style={{ background: voted[a.id] ? 'var(--surface-2)' : 'var(--cta)', color: voted[a.id] ? 'var(--text-muted)' : 'var(--on-cta)', border: '1px solid var(--border)' }}
           >
             {voted[a.id] ? (signedIn ? '✓ counted' : '✓ cast (0 until claimed)') : busy === a.id ? '…' : 'Vote'}
           </button>

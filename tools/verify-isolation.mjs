@@ -67,17 +67,18 @@ async function main() {
     .map(e => JSON.stringify(e.params).slice(0, 200));
   if (csp.length) console.log('CONSOLE/LOG EVENTS:', csp.join('\n'));
 
-  // assertions
+  // assertions — every frame on the page (hero probe, showcase widgets, demo, proof pair)
+  // must be an opaque-origin sandbox carrying a per-slot nonce; no probe may report ESCAPED.
   const probeLogs = data.logs.filter(l => l.includes('probe'));
   const escaped = probeLogs.filter(l => l.includes('ESCAPED'));
   const forged = data.logs.filter(l => l.includes('FORGED'));
   const ok =
-    data.frames.length === 2 &&
+    data.frames.length >= 2 &&
     data.frames.every(f => f.sandbox === 'allow-scripts' && f.hasNonce) &&
     probeLogs.length >= 5 &&
     escaped.length === 0 &&
     forged.length === 0;
-  console.log(ok ? '\nRESULT: PASS — containment verified' : `\nRESULT: FAIL (probeLogs=${probeLogs.length} escaped=${escaped.length} forged=${forged.length})`);
+  console.log(ok ? 'RESULT: PASS — containment verified' : 'RESULT: FAIL', `(frames=${data.frames.length} probeLogs=${probeLogs.length} escaped=${escaped.length} forged=${forged.length})`);
   await send('Target.closeTarget', { targetId });
   ws.close();
   process.exit(ok ? 0 : 1);

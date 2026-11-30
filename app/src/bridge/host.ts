@@ -12,7 +12,8 @@ export interface SlotHandle {
 }
 
 export interface HostHooks {
-  onLog?: (slotId: string, level: string, message: string) => void;
+  /** `nonce` identifies the exact iframe the message came from (several frames may share a slotId). */
+  onLog?: (slotId: string, level: string, message: string, nonce?: string) => void;
   onStateChange?: (slotId: string, state: string | null) => void;
 }
 
@@ -91,7 +92,7 @@ export class BridgeHost {
         this.send(this.slots.get(nonce)!.win, slotId, { type: 'STATE_RESPONSE', payload: { state: this.state.get(slotId) ?? null } }, ref, nonce);
         break;
       case 'LOG':
-        this.hooks.onLog?.(slotId, msg.payload?.level ?? 'info', String(msg.payload?.message ?? '').slice(0, 500));
+        this.hooks.onLog?.(slotId, msg.payload?.level ?? 'info', String(msg.payload?.message ?? '').slice(0, 500), nonce);
         break;
     }
   }

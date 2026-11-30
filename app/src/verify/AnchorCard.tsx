@@ -40,7 +40,7 @@ export function AnchorCard() {
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full text-white" style={{ background: 'var(--green)' }}>
+          <span className="flex h-10 w-10 items-center justify-center rounded-full" style={{ background: 'var(--green)', color: 'var(--on-accent)' }}>
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden>
               <path d="M12 3l7 4v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V7z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
               <path d="M9 12l2 2 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />

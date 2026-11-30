@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Brand } from '../shell/Brand';
 import {
   canonicalJson,
   tamperManifest,
@@ -125,11 +126,8 @@ export function VerifyView({ epoch }: { epoch: number }) {
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <nav className="nav-blur sticky top-0 z-50">
-        <div className="container-page flex h-16 items-center justify-between gap-4">
-          <a href="/" className="flex items-center gap-2.5 no-underline">
-            <span className="stain-ring block h-6 w-6 border border-[var(--accent)] bg-[var(--bg-deep)]" aria-hidden />
-            <span className="font-[var(--font-display)] text-lg font-semibold tracking-tight text-[var(--text)]">Coffeestain</span>
-          </a>
+        <div className="container-page flex h-14 items-center justify-between gap-4">
+          <Brand href="/" />
           <a href="/" className="btn btn-ghost btn-sm">← The shipyard</a>
         </div>
       </nav>
@@ -206,7 +204,7 @@ function VerifyBody({
   const { entry, manifest, tx, explorer, epochs } = state;
   const pass = result.pass;
   const verdictColor = pass ? 'var(--green)' : 'var(--red)';
-  const blocktime = tx.blocktime ? new Date(tx.blocktime * 1000).toUTCString() : null;
+  const blocktime = tx.blocktime ? new Date(tx.blocktime * 1000).toISOString().slice(0, 19).replace('T', ' ') + ' UTC' : null;
   const displayManifest = tampered ? tamperManifest(manifest) : manifest;
 
   return (
@@ -220,7 +218,7 @@ function VerifyBody({
         }}
       >
         <div className="flex flex-wrap items-center gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full text-white" style={{ background: verdictColor }}>
+          <div className="flex h-14 w-14 items-center justify-center rounded-full" style={{ background: verdictColor, color: 'var(--on-accent)' }}>
             {pass ? (
               <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none"><path d="M5 13l4 4L19 7" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
             ) : (
@@ -248,7 +246,7 @@ function VerifyBody({
       </div>
 
       {state.snapshot && (
-        <div className="card reveal" style={{ borderColor: 'var(--accent)' }}>
+        <div className="card reveal" style={{ borderColor: 'var(--border-strong)' }}>
           <p className="text-sm text-[var(--text-muted)]">
             <strong className="text-[var(--text)]">Live explorer unavailable.</strong> The chain relay was rate-limited, so this
             proof was verified against the published snapshot of the same immutable anchor transaction. The hash check above is
@@ -260,7 +258,7 @@ function VerifyBody({
       {/* Anchor + hash comparison */}
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="card reveal">
-          <h2 className="font-mono text-[0.72rem] uppercase tracking-[0.16em] text-[var(--accent)]">The anchor transaction</h2>
+          <h2 className="font-mono text-[0.72rem] uppercase tracking-[0.16em] text-[var(--text-muted)]">The anchor transaction</h2>
           <dl className="mt-4 space-y-3 text-sm">
             <div>
               <dt className="font-mono text-[0.68rem] uppercase tracking-[0.14em] text-[var(--text-muted)]">Txid</dt>
@@ -290,7 +288,7 @@ function VerifyBody({
         </div>
 
         <div className="card reveal">
-          <h2 className="font-mono text-[0.72rem] uppercase tracking-[0.16em] text-[var(--accent)]">Hash comparison</h2>
+          <h2 className="font-mono text-[0.72rem] uppercase tracking-[0.16em] text-[var(--text-muted)]">Hash comparison</h2>
           <div className="mt-4 space-y-3">
             <HashRow label="Recomputed in your browser" value={result.recomputed} tone={result.hashMatch ? 'ok' : 'bad'} />
             <HashRow label="Anchored on chain (OP_RETURN)" value={result.anchored?.hash ?? '— not found —'} tone={result.hashMatch ? 'ok' : 'bad'} />
@@ -304,7 +302,7 @@ function VerifyBody({
       {/* Contributions */}
       <div className="card reveal">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-mono text-[0.72rem] uppercase tracking-[0.16em] text-[var(--accent)]">
+          <h2 className="font-mono text-[0.72rem] uppercase tracking-[0.16em] text-[var(--text-muted)]">
             Contributions in this epoch · {manifest.stains.length}
           </h2>
           {epochs.length > 1 && (
@@ -364,15 +362,15 @@ function VerifyBody({
       <div className="card reveal">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-mono text-[0.72rem] uppercase tracking-[0.16em] text-[var(--accent)]">Try to break it</h2>
+            <h2 className="font-mono text-[0.72rem] uppercase tracking-[0.16em] text-[var(--text-muted)]">Try to break it</h2>
             <p className="mt-1 text-sm text-[var(--text-muted)]">
               Flip a byte of the manifest locally and watch the proof fail — then restore it. The anchor never changes.
             </p>
           </div>
           <button
             onClick={() => setTampered(!tampered)}
-            className="btn btn-sm text-white"
-            style={{ background: tampered ? 'var(--green)' : 'var(--red)' }}
+            className="btn btn-sm"
+            style={{ background: tampered ? 'var(--green)' : 'var(--red)', color: 'var(--on-accent)' }}
           >
             {tampered ? 'Restore the real manifest' : 'Tamper with the manifest'}
           </button>
@@ -389,7 +387,7 @@ function VerifyBody({
 
       {/* How it works */}
       <div className="card reveal">
-        <h2 className="font-mono text-[0.72rem] uppercase tracking-[0.16em] text-[var(--accent)]">How this proof works</h2>
+        <h2 className="font-mono text-[0.72rem] uppercase tracking-[0.16em] text-[var(--text-muted)]">How this proof works</h2>
         <ol className="mt-4 grid gap-4 text-sm text-[var(--text-muted)] sm:grid-cols-3">
           <li className="rounded-xl border border-[var(--border)] bg-[var(--bg-deep)] p-4">
             <div className="font-mono text-xs" style={{ color: 'var(--accent)' }}>01</div>
