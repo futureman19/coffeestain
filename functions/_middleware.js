@@ -24,9 +24,9 @@ export function projectStageLine(row, tickets, threshold) {
   const merged = tickets.filter((t) => t === 'merged').length;
   const planned = tickets.filter((t) => t !== 'rejected').length;
   const votes = row.votes ?? 0;
-  if (row.status === 'active') return `On the slipway · ${merged} of ${planned} components shipped · ▲ ${votes} votes`;
+  if (row.status === 'active') return `Building now · ${merged} of ${planned} components shipped · ${votes} vote${votes === 1 ? '' : 's'}`;
   if (row.status === 'shipped') return `Launched · ${merged} components · anchored on Bitcoin SV`;
-  if (votes >= threshold) return `Unlocked · open for tokens · ▲ ${votes} votes`;
+  if (votes >= threshold) return `Unlocked · open for tokens · ${votes} vote${votes === 1 ? '' : 's'}`;
   return `Proposed · ${votes} of ${threshold} votes to unlock`;
 }
 

@@ -60,7 +60,7 @@ function buildSvg({ handle, count, ships, epochs, txid }) {
 <g transform="translate(96, 196) scale(2.4)">${ringSvgGroup(handle)}</g>
 
 <!-- wordmark -->
-<g transform="translate(1004, 66) scale(0.52) translate(-50,-50)">${ringSvgGroup('coffeestain')}</g>
+<g transform="translate(856, 66) scale(0.52) translate(-50,-50)">${ringSvgGroup('coffeestain')}</g>
 <text x="1104" y="76" font-family="Fraunces" font-size="30" font-weight="600" fill="#f4ece1" text-anchor="end" letter-spacing="1">COFFEESTAIN</text>
 
 <!-- handle + stats -->
@@ -97,8 +97,8 @@ function wrap(text, maxChars, maxLines = 2) {
 export function stageLine(app) {
   const votes = app.votes ?? 0;
   const c = app.counts || {};
-  if (app.stage === 'building') return `On the slipway · ${c.shipped ?? 0} of ${c.planned ?? 0} components shipped · ▲ ${votes} votes`;
-  if (app.stage === 'unlocked') return `Unlocked · open for tokens · ▲ ${votes} votes · ${c.planned ?? 0} component${(c.planned ?? 0) === 1 ? '' : 's'} to build`;
+  if (app.stage === 'building') return `Building now · ${c.shipped ?? 0} of ${c.planned ?? 0} components shipped · ${votes} vote${votes === 1 ? '' : 's'}`;
+  if (app.stage === 'unlocked') return `Unlocked · open for tokens · ${votes} vote${votes === 1 ? '' : 's'} · ${c.planned ?? 0} component${(c.planned ?? 0) === 1 ? '' : 's'} to build`;
   if (app.stage === 'shipped') return `Launched · ${c.shipped ?? 0} components · anchored on Bitcoin SV`;
   return `Proposed · ${votes} of ${app.threshold ?? 5} votes to unlock`;
 }
@@ -119,7 +119,7 @@ function buildProjectSvg({ app, line }) {
 <rect x="0" y="0" width="${W}" height="6" fill="#d08c34"/>
 
 <!-- wordmark -->
-<g transform="translate(1004, 66) scale(0.52) translate(-50,-50)">${ringSvgGroup('coffeestain')}</g>
+<g transform="translate(856, 66) scale(0.52) translate(-50,-50)">${ringSvgGroup('coffeestain')}</g>
 <text x="1104" y="76" font-family="Fraunces" font-size="30" font-weight="600" fill="#f4ece1" text-anchor="end" letter-spacing="1">COFFEESTAIN</text>
 <text x="96" y="76" font-family="Inter" font-size="22" fill="#bda88d" letter-spacing="3">PROJECT</text>
 
@@ -134,8 +134,8 @@ ${l2 ? `<text x="96" y="340" font-family="Inter" font-size="30" fill="#e0a54f">$
 
 <!-- footer -->
 <line x1="96" y1="516" x2="1104" y2="516" stroke="#3d2c1a" stroke-width="2"/>
-<text x="96" y="566" font-family="Inter" font-size="24" fill="#bda88d">coffeestain.app/projects/${esc(app.name)}</text>
-<text x="1104" y="566" font-family="Inter" font-size="24" fill="#bda88d" text-anchor="end">propose · vote · donate tokens · proof, not assertion</text>
+<text x="96" y="566" font-family="Inter" font-size="22" fill="#d8c7a8">coffeestain.app/projects/${esc(app.name.length > 34 ? app.name.slice(0, 33) + '…' : app.name)}</text>
+<text x="1104" y="566" font-family="Inter" font-size="22" fill="#bda88d" text-anchor="end">propose · vote · back with tokens</text>
 </svg>`;
 }
 
