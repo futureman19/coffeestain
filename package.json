@@ -1,4 +1,7 @@
 {
+  "scripts": {
+    "deploy:app": "node tools/deploy-app.mjs"
+  },
   "dependencies": {
     "@resvg/resvg-wasm": "^2.6.2"
   }

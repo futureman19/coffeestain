@@ -17,11 +17,13 @@ export const BRIDGE_VERSION = 1;
 export type ShellMessage =
   | { type: 'THEME_RESPONSE'; payload: { theme: 'light' | 'dark'; tokens: Record<string, string> } }
   | { type: 'STATE_RESPONSE'; payload: { state: string | null } }
+  | { type: 'CONTEXT_UPDATE'; payload: { data: Record<string, unknown> } }
   | { type: 'ACK'; payload: { ref: string; ok: boolean; error?: string } };
 
 /** Slot -> shell (widget-facing API) */
 export type WidgetMessage =
   | { type: 'REQUEST_THEME' }
+  | { type: 'REQUEST_CONTEXT' }
   | { type: 'SAVE_SLOT_STATE'; payload: { state: string } } // opaque JSON string, size-capped by host
   | { type: 'LOAD_SLOT_STATE' }
   | { type: 'LOG'; payload: { level: 'info' | 'warn' | 'error'; message: string } };

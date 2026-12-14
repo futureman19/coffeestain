@@ -12,9 +12,12 @@
   window.__stain = {
     ready: false,
     theme: { theme: 'dark', tokens: {} },
+    context: {},
     onTheme(cb) { listeners.set('theme', cb); },
     onState(cb) { listeners.set('state', cb); },
+    onContext(cb) { listeners.set('context', cb); },
     requestTheme() { post({ type: 'REQUEST_THEME' }); },
+    requestContext() { post({ type: 'REQUEST_CONTEXT' }); },
     saveState(state) { post({ type: 'SAVE_SLOT_STATE', payload: { state: JSON.stringify(state).slice(0, 4000) } }); },
     loadState() { post({ type: 'LOAD_SLOT_STATE' }); },
     log(level, message) { post({ type: 'LOG', payload: { level, message } }); },
@@ -36,6 +39,9 @@
       let parsed = null;
       try { parsed = d.msg.payload.state ? JSON.parse(d.msg.payload.state) : null; } catch { /* ignore */ }
       listeners.get('state')?.(parsed);
+    } else if (d.msg.type === 'CONTEXT_UPDATE') {
+      window.__stain.context = d.msg.payload?.data || {};
+      listeners.get('context')?.(window.__stain.context);
     }
   });
 

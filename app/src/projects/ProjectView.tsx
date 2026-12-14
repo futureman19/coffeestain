@@ -109,7 +109,16 @@ export function ProjectView({ host, name, theme, toggle }: Props) {
   }, [load]);
   useEffect(() => {
     document.title = d ? `${d.app.name} · Coffeestain project` : 'Project · Coffeestain';
-  }, [d]);
+    if (d) {
+      host.setContext({
+        project: d.app.name,
+        stage: d.app.stage,
+        votes: d.app.votes,
+        threshold: d.app.threshold,
+        counts: d.app.counts,
+      });
+    }
+  }, [d, host]);
 
   const shell = (children: React.ReactNode) => (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">

@@ -6,7 +6,7 @@ export const NAV: [string, string][] = [
   ['#projects', 'Projects'],
   ['#tiers', 'Donate'],
   ['#console', 'Console'],
-  ['/verify/1', 'Verify'],
+  ['/verify/latest', 'Verify'],
 ];
 
 export const REPO = 'https://github.com/futureman19/coffeestain';

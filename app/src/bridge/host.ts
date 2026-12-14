@@ -28,6 +28,7 @@ export class BridgeHost {
   private state = new Map<string, string>(); // slotId -> opaque state
   private theme: 'light' | 'dark' = 'dark';
   private tokens: Record<string, string> = {};
+  private context: Record<string, unknown> = {};
   private hooks: HostHooks;
 
   constructor(hooks: HostHooks = {}) {
@@ -39,6 +40,14 @@ export class BridgeHost {
     this.tokens = tokens;
     for (const { win, slotId } of this.slots.values()) {
       this.send(win, slotId, { type: 'THEME_RESPONSE', payload: { theme, tokens } });
+    }
+  }
+
+  /** Broadcast read-only shell context (e.g. live project counts) to all attached slots. */
+  setContext(data: Record<string, unknown>) {
+    this.context = data;
+    for (const { win, slotId } of this.slots.values()) {
+      this.send(win, slotId, { type: 'CONTEXT_UPDATE', payload: { data } });
     }
   }
 
@@ -76,6 +85,9 @@ export class BridgeHost {
     switch (msg.type) {
       case 'REQUEST_THEME':
         this.send(this.slots.get(nonce)!.win, slotId, { type: 'THEME_RESPONSE', payload: { theme: this.theme, tokens: this.tokens } }, ref, nonce);
+        break;
+      case 'REQUEST_CONTEXT':
+        this.send(this.slots.get(nonce)!.win, slotId, { type: 'CONTEXT_UPDATE', payload: { data: this.context } }, ref, nonce);
         break;
       case 'SAVE_SLOT_STATE': {
         const s = typeof msg.payload?.state === 'string' ? msg.payload.state : '';

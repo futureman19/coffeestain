@@ -45,6 +45,10 @@ export async function onRequest({ request, env }) {
     }
 
     // membership brake: a member keeps at most N proposals collecting votes at once
+    // plus a 24h per-handle cooldown to prevent proposal spam
+    if (await checkRate(env, `propose:handle:${handle}`, 1, 86400_000)) {
+      return json({ error: 'one proposal per handle every 24 hours — rally votes for your current one first' }, { status: 429 });
+    }
     const mine = await sb(env, `apps?proposed_by=eq.${user.id}&status=eq.proposed&select=id`);
     if (Array.isArray(mine) && mine.length >= MAX_OPEN_PROPOSALS_PER_MEMBER) {
       return json({ error: `you already have ${MAX_OPEN_PROPOSALS_PER_MEMBER} proposals collecting votes — rally votes for those first` }, { status: 429 });

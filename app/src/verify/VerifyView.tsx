@@ -53,7 +53,7 @@ function HashRow({ label, value, tone }: { label: string; value: string; tone?: 
   );
 }
 
-export function VerifyView({ epoch }: { epoch: number }) {
+export function VerifyView({ epoch }: { epoch: number | 'latest' }) {
   const [state, setState] = useState<LoadState>({ phase: 'loading' });
   const [tampered, setTampered] = useState(false);
   const [result, setResult] = useState<VerifyResult | null>(null);
@@ -69,13 +69,20 @@ export function VerifyView({ epoch }: { epoch: number }) {
         const idxRes = await fetch('/anchors/index.json', { cache: 'no-cache' });
         if (!idxRes.ok) throw new Error(`Could not load the epoch index (HTTP ${idxRes.status}).`);
         const idx = (await idxRes.json()) as IndexFile;
-        const entry = idx.epochs.find((e) => e.epoch === epoch);
+        const entry =
+          epoch === 'latest'
+            ? [...idx.epochs].sort((a, b) => b.epoch - a.epoch)[0]
+            : idx.epochs.find((e) => e.epoch === epoch);
         if (!entry) {
           const have = idx.epochs.map((e) => e.epoch).join(', ') || 'none yet';
-          throw new Error(`Epoch ${epoch} has not been anchored. Anchored epochs: ${have}.`);
+          throw new Error(
+            epoch === 'latest'
+              ? 'No epochs have been anchored yet.'
+              : `Epoch ${epoch} has not been anchored. Anchored epochs: ${have}.`,
+          );
         }
         const manRes = await fetch(entry.manifest, { cache: 'no-cache' });
-        if (!manRes.ok) throw new Error(`Could not load the epoch ${epoch} manifest (HTTP ${manRes.status}).`);
+        if (!manRes.ok) throw new Error(`Could not load the epoch ${entry.epoch} manifest (HTTP ${manRes.status}).`);
         const manifest = (await manRes.json()) as Manifest;
 
         let tx: ChainTx;
@@ -87,7 +94,7 @@ export function VerifyView({ epoch }: { epoch: number }) {
           // Live explorer throttled/unavailable — fall back to the published
           // chain snapshot (the same immutable tx). The browser still verifies
           // it cryptographically; the txid is public for independent cross-check.
-          const snapRes = await fetch(`/anchors/tx-${epoch}.json`, { cache: 'no-cache' });
+          const snapRes = await fetch(`/anchors/tx-${entry.epoch}.json`, { cache: 'no-cache' });
           if (!snapRes.ok) {
             const txBody = await txRes.json().catch(() => ({}));
             throw new Error(txBody?.error || `Chain relay failed (HTTP ${txRes.status}).`);

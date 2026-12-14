@@ -157,7 +157,7 @@ const NAV: [string, string][] = [
   ['#projects', 'Projects'],
   ['#tiers', 'Donate'],
   ['#console', 'Console'],
-  ['/verify/1', 'Verify'],
+  ['/verify/latest', 'Verify'],
 ];
 
 export default function App() {
@@ -193,8 +193,11 @@ export default function App() {
   const path = usePath();
   // ?app=<id> scopes the paste console to one project (links from project pages)
   const consoleApp = useMemo(() => new URLSearchParams(window.location.search).get('app'), []);
-  const verifyMatch = path.match(/^\/verify\/(\d+)\/?$/);
-  if (verifyMatch) return <VerifyView epoch={Number(verifyMatch[1])} />;
+  const verifyMatch = path.match(/^\/verify(?:\/(\d+|latest))?\/?$/);
+  if (verifyMatch) {
+    const seg = verifyMatch[1];
+    return <VerifyView epoch={!seg || seg === 'latest' ? 'latest' : Number(seg)} />;
+  }
 
   const legalMatch = path.match(/^\/(privacy|terms)\/?$/);
   if (legalMatch) {
