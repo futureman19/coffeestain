@@ -37,20 +37,35 @@
 <script src="/sdk.js"></script>
 <script>
   const cfg = JSON.parse(document.getElementById('tokens').textContent);
-  const merged = Math.max(0, cfg.merged | 0);
-  const target = Math.max(1, cfg.target | 0);
-  const done = merged >= target;
   const C = 2 * Math.PI * 42;
   const arc = document.getElementById('arc');
   const svg = document.querySelector('.dial');
-  document.getElementById('count').textContent = merged + '/' + target;
-  document.getElementById('name').textContent = String(cfg.app_name || '').toUpperCase();
-  document.getElementById('ready').hidden = !done;
   arc.style.strokeDasharray = C;
   arc.style.strokeDashoffset = C;
-  const paint = () => { arc.style.strokeDashoffset = C * (1 - Math.min(1, merged / target)); };
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { arc.style.transition = 'none'; paint(); }
-  else requestAnimationFrame(() => requestAnimationFrame(paint));
+
+  function renderDial(mergedVal, targetVal, appName) {
+    const merged = Math.max(0, mergedVal | 0);
+    const target = Math.max(1, targetVal | 0);
+    const done = merged >= target;
+    document.getElementById('count').textContent = merged + '/' + target;
+    document.getElementById('name').textContent = String(appName || '').toUpperCase();
+    document.getElementById('ready').hidden = !done;
+    const paint = () => { arc.style.strokeDashoffset = C * (1 - Math.min(1, merged / target)); };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { arc.style.transition = 'none'; paint(); }
+    else requestAnimationFrame(() => requestAnimationFrame(paint));
+  }
+
+  renderDial(cfg.merged, cfg.target, cfg.app_name);
+
+  if (__stain.onContext) {
+    __stain.onContext((ctx) => {
+      if (!ctx || !ctx.counts) return;
+      const shipped = ctx.counts.shipped ?? ctx.counts.merged ?? cfg.merged;
+      const planned = ctx.counts.planned ?? cfg.target;
+      renderDial(shipped, planned, ctx.project || cfg.app_name);
+    });
+    if (__stain.requestContext) __stain.requestContext();
+  }
   __stain.onTheme((t) => {
     const tok = t.tokens || {};
     svg.style.setProperty('--track', tok['--accent'] || cfg['--accent']);
