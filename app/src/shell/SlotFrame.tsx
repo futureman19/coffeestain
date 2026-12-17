@@ -22,7 +22,7 @@ interface Props {
  * The bridge nonce travels in the URL fragment — fragments never reach server logs.
  * Logs are scoped to THIS frame by nonce, so the same slot can be mounted twice.
  */
-export default function SlotFrame({ slotPath, host, title, live = false, height = 'h-72 sm:h-64' }: Props) {
+export default function SlotFrame({ slotPath, host, title, live = false, height = 'h-84 sm:h-64' }: Props) {
   const ref = useRef<HTMLIFrameElement>(null);
   // Show the last few lines only — a ticker of what the shell saw, not a mirror of the widget.
   const [log, setLog] = useState<{ lines: string[]; total: number }>({ lines: [], total: 0 });

@@ -36,15 +36,17 @@ export function SiteNav({ theme, toggle }: { theme: Theme; toggle: () => void })
   return (
     <nav className="nav-blur sticky top-0 z-50">
       <div className="container-page grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-4">
-        <Brand href="/" />
-        <div className="hidden items-center gap-6 text-sm text-[var(--text-muted)] md:flex">
+        <div className="col-start-1 min-w-0"><Brand href="/" /></div>
+        {/* explicit column starts: a display:none middle (<md) would auto-place the actions
+            into col 2 and strand an empty 1fr col on the right */}
+        <div className="col-start-2 hidden items-center gap-6 text-sm text-[var(--text-muted)] md:flex">
           {NAV.map(([href, label]) => (
             <a key={href} className="no-underline transition-colors hover:text-[var(--text)]" href={href}>
               {label}
             </a>
           ))}
         </div>
-        <div className="flex items-center justify-self-end gap-2">
+        <div className="col-start-3 flex items-center justify-self-end gap-2">
           <AuthPanel />
           <ThemeToggle theme={theme} onClick={toggle} />
           <a href={REPO} className="hidden px-2 text-sm text-[var(--text-muted)] no-underline transition-colors hover:text-[var(--text)] sm:inline" target="_blank" rel="noreferrer">
