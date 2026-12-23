@@ -10,11 +10,11 @@ node runner/bin/coffeestain.js local --file prompt.txt --out evidence/job --atte
 
 Each numbered attempt contains reply.txt, numbered temporary HTML retained for review, sandbox captures and result.json (first-token, generation and full minutes, sampled host RAM growth and final runner RSS, category, reports and any repair instruction). Treat these files as private and untrusted. Never open raw HTML outside the sandbox. For CS-001 through CS-006, scan the whole batch, then sandbox, then run each ticket’s behavior probe. A failed stage stops later stages (null); only its diagnostics are returned. Invalid envelopes receive format feedback. Unsupported probes stop the job. A pass still needs human review.
 
-## Five-spec comparison
+## Six-spec benchmark
 
 ```sh
 node runner/benchmark.mjs snapshot evidence/run /path/to/checkout-with-dev-vars
 node runner/benchmark.mjs run evidence/run --model NAME --threads 6 --layers 16 --ram 9 --disk 5 --idle false
 ```
 
-Snapshot only GETs public project and merged ticket fields. It checks the project URL from `.dev.vars` against the app and uses SUPABASE_ANON_KEY or the public app anon key, never service authorization. One local UUID per ticket substitutes for a live claim. Both modes receive the same saved prompt from buildBatchPrompt. Run makes independent generations (not a replay of the first answer), serially, up to 25 requests. No claims or submissions. Keep evidence outside the checkout. Sample GPU and host RAM externally and enforce host affinity, priority and headroom separately: runtime layer/thread settings are not hard OS limits.
+Snapshot only GETs public project and ticket fields (CS-001 through CS-006, regardless of status). It checks the project URL from `.dev.vars` against the app and uses SUPABASE_ANON_KEY or the public app anon key, never service authorization. One local UUID per ticket substitutes for a live claim. Run processes saved buildBatchPrompt inputs serially, one feedback loop per ticket, up to six attempts each. It appends each attempt to `rows.jsonl` (null = not run). The first consecutive byte-identical reply by SHA-256 counts as a failed plateau and ends that spec without repeating checks. This stop rule is benchmark-only. No claims or submissions. Keep evidence outside the checkout. Sample GPU and host RAM externally and enforce host affinity, priority and headroom separately: runtime layer/thread settings are not hard OS limits.

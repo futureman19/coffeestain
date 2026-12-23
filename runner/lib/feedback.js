@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { freemem } from 'node:os';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -41,11 +42,12 @@ function diagnostics({ id, ast, sandbox, probe }) {
   return errors.length ? `${id}: ${errors.join('\n').slice(0, 1500)}` : '';
 }
 
-export async function retry(prompt, generate, { out, attempts = 6, gates = defaults }, job) {
+export async function retry(prompt, generate, { out, attempts = 6, gates = defaults, stopOnRepeat = false, onRecord }, job) {
   if (!Number.isInteger(attempts) || attempts < 1 || attempts > 8) throw Error('Use --attempts 1 through 8.');
   const wanted = Array.from(prompt.matchAll(/^(?:═+ )?TICKET (\S+) ·/gm), m => m[1]);
   if (!wanted.length || wanted.length > 5) throw Error('Expected a server batch prompt with 1–5 tickets.');
   const history = [];
+  let previous;
   const root = resolve(out);
   mkdirSync(root, { recursive: true, mode: 0o700 });
   for (let n = 1; n <= attempts; n++) {
@@ -64,6 +66,13 @@ export async function retry(prompt, generate, { out, attempts = 6, gates = defau
       record.firstMs = reply.firstMs;
       record.elapsedMs = record.end - start;
       writeFileSync(join(dir, 'reply.txt'), reply.stdout);
+      record.sha256 = createHash('sha256').update(reply.stdout).digest('hex');
+      record.plateaued = stopOnRepeat && previous === record.sha256;
+      previous = record.sha256;
+      if (record.plateaued) {
+        record.category = 'plateau';
+        return { ...reply, exitCode: 1, attempts: n, out: root };
+      }
       const { blocks } = parseReply(reply.stdout);
       const valid = blocks.length === wanted.length && wanted.every(id => blocks.some(b => b.id === id && b.body.trim()))
         && /<\/(?:contribution|stain)>\s*\nDONE\s*$/i.test(reply.stdout);
@@ -106,6 +115,7 @@ export async function retry(prompt, generate, { out, attempts = 6, gates = defau
       record.minutes = { first: record.firstMs == null ? null : record.firstMs / 60000,
         generation: record.elapsedMs == null ? null : record.elapsedMs / 60000, total: (Date.now() - start) / 60000 };
       writeFileSync(join(dir, 'result.json'), JSON.stringify(record, null, 2));
+      onRecord?.(record);
     }
   }
 }

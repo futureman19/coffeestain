@@ -1,5 +1,5 @@
-// Offline generation; only the snapshot step reads public merged rows.
-import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+// Offline generation; only the snapshot step reads public ticket rows.
+import { appendFileSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -10,7 +10,7 @@ import { options } from './lib/controls.js';
 const [action, output, ...args] = process.argv.slice(2);
 if (!output) throw Error('Usage: node runner/benchmark.mjs snapshot|run OUT ...');
 const root = resolve(output);
-const ids = ['CS-001', 'CS-002', 'CS-003', 'CS-004', 'CS-005'];
+const ids = ['CS-001', 'CS-002', 'CS-003', 'CS-004', 'CS-005', 'CS-006'];
 if (action === 'snapshot') {
   const env = parseEnv(readFileSync(join(args[0] || '.', '.dev.vars'), 'utf8'));
   const web = parseEnv(readFileSync(new URL('../app/.env.production', import.meta.url), 'utf8'));
@@ -28,8 +28,8 @@ if (action === 'snapshot') {
     return response.json();
   }
   const [app] = await select('apps?name=eq.coffeestain-front&select=id,name,description');
-  const tickets = await select(`tickets?app_id=eq.${app.id}&status=eq.merged&id=in.(${ids})&select=id,slot_path,spec_md,design_tokens&order=id.asc`);
-  if (tickets.map(t => t.id).join() !== ids.join()) throw Error('Expected five merged tickets.');
+  const tickets = await select(`tickets?app_id=eq.${app.id}&id=in.(${ids})&select=id,slot_path,spec_md,design_tokens&order=id.asc`);
+  if (tickets.map(t => t.id).join() !== ids.join()) throw Error('Expected six public tickets.');
   mkdirSync(root, { recursive: true });
   writeFileSync(join(root, 'specs.json'), JSON.stringify({ app, tickets }, null, 2), { flag: 'wx' });
   for (const t of tickets) {
@@ -41,11 +41,18 @@ if (action === 'snapshot') {
   const local = options(args);
   for (const id of ids) {
     const prompt = readFileSync(join(root, `${id}.txt`), 'utf8');
-    for (const [mode, attempts] of [['single', 1], ['feedback', 4]]) {
-      const out = join(root, id, mode);
-      const { stdout, ...metrics } = await runEngine('local', prompt, { local, feedback: { out, attempts } });
-      writeFileSync(join(out, 'metrics.json'), JSON.stringify(metrics, null, 2));
-      console.log(id, mode, metrics.attempts, metrics.exitCode === 0 ? 'pass' : 'fail');
-    }
+    const out = join(root, id);
+    const onRecord = ({ attempt, sha256, plateaued, category, minutes, results }) => {
+      const block = results.find(r => r.id === id);
+      const row = { id, attempt, sha256, plateaued, category, minutes,
+        ast: block?.ast?.pass ?? null, sandbox: block?.sandbox?.pass ?? null,
+        probe: block?.probe?.pass ?? null, failures: block?.probe?.failures ?? null };
+      appendFileSync(join(root, 'rows.jsonl'), JSON.stringify(row) + '\n');
+      console.log(id, attempt, category, minutes.total.toFixed(3));
+    };
+    const { stdout, ...metrics } = await runEngine('local', prompt, {
+      local, feedback: { out, attempts: 6, stopOnRepeat: true, onRecord },
+    });
+    writeFileSync(join(out, 'metrics.json'), JSON.stringify(metrics, null, 2));
   }
 } else throw Error('Choose snapshot or run.');
