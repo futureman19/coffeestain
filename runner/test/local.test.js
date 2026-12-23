@@ -291,7 +291,7 @@ test('priority gives one repair across the batch and moves on when it passes', a
   const turns = [];
   const { home, local } = await fixture(t, (_, res, { messages }) => {
     turns.push(messages);
-    const content = ['A', 'B'].map(id => `<contribution id="${id}">${turns.length}</contribution>`).join('\n');
+    const content = ['B', 'A'].map(id => `<contribution id="${id}">${turns.length}</contribution>`).join('\n');
     res.end(JSON.stringify({ message: { content: content + '\nDONE' }, done: true }));
   });
   const pass = async () => ({ pass: true });

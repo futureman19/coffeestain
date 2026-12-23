@@ -105,6 +105,7 @@ export async function retry(prompt, generate, { out, attempts = 6, gates = defau
       const passed = record.category === 'pass';
       if (passed || n === attempts) return { ...reply, exitCode: passed ? 0 : 1, attempts: n, out: root };
       const failed = record.results.filter(r => r[record.category]?.pass === false);
+      if (priority) failed.sort((a, b) => wanted.indexOf(a.id) - wanted.indexOf(b.id));
       const errors = valid ? (priority ? [oneRepair(failed[0])] : failed.map(diagnostics))
         : [`Return exactly one complete contribution per ID (${wanted.join(', ')}) then DONE on its own line.`];
       record.feedback = `${errors.join('\n')}\nfix only this and return the complete block again. Return all requested blocks, then DONE.`;
