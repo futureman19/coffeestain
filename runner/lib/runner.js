@@ -37,7 +37,7 @@ export async function enroll(server, { onCode, signal } = {}) {
   throw new Error('enrollment timed out (10m) — run connect again');
 }
 
-async function processBatch(server, token, batch, engine, signal) {
+async function processBatch(server, token, batch, engine, signal, local, job) {
   const wanted = batch.claimed.map((t) => t.id);
   let prompt = batch.prompt;
   let collected = [];
@@ -46,7 +46,7 @@ async function processBatch(server, token, batch, engine, signal) {
   for (;;) {
     if (signal?.aborted) return { submitted: false, reason: 'aborted' };
     log(`engine ${engine}: generating for [${wanted.join(', ')}]${nudges ? ` (nudge ${nudges})` : ''}`);
-    const out = await runEngine(engine, prompt, { signal });
+    const out = await runEngine(engine, prompt, { signal, local, job });
     const verdict = classify({ stdout: out.stdout, stderr: out.stderr, exitCode: out.exitCode });
 
     if (verdict.kind === KIND.AUTH) {
@@ -92,16 +92,75 @@ async function processBatch(server, token, batch, engine, signal) {
     summary: `runner(${engine}) batch ${batch.batch_id}`,
     batch_id: batch.batch_id,
   };
+  job?.check();
   const res = await api.submit(server, token, payload, { signal });
   const okc = (res.results || []).filter((r) => r.ok).length;
   log(`✓ submitted ${okc}/${good.length} contribution(s)`);
   return { submitted: true, results: res.results, ok: okc };
 }
 
-export async function connect({ server, engine, signal, once = false, config } = {}) {
+// Read one offer snapshot. Never pass []/null to claim: that leases up to five.
+async function firstOffer(server, token, signal) {
+  const res = await api.feedRaw(server, token, AbortSignal.any([signal, AbortSignal.timeout(15000)]));
+  if (!res.ok || !res.body) throw Error(`Local offer feed HTTP ${res.status}.`);
+  let buf = '';
+  for await (const text of res.body.pipeThrough(new TextDecoderStream())) {
+    buf += text;
+    if (buf.length > 65536) throw Error('Offer snapshot too large.');
+    const events = buf.split(/\r?\n\r?\n/);
+    buf = events.pop();
+    for (const event of events) {
+      if (!/^event: offers\s*$/m.test(event)) continue;
+      const ids = JSON.parse(/^data: (.*)$/m.exec(event)?.[1]).tickets;
+      return ids?.find(id => typeof id === 'string' && /^[\w.-]+$/.test(id));
+    }
+  }
+}
+
+async function localLoop(server, token, local, signal, once) {
+  const { validate, state, available, withJob } = await import('./controls.js');
+  validate(local);
+  const initial = state();
+  if (initial.paused) throw Error('Local donations paused.');
+  if (!token) throw Error('Run coffeestain enroll before local connect.');
+  const stopped = () => signal?.aborted || state().paused || state().epoch !== initial.epoch;
+  while (!stopped()) {
+    if (available(local)) {
+      const result = await withJob(local, signal, undefined, async job => {
+        const id = await firstOffer(server, token, job.signal);
+        job.check(true);
+        if (!id || stopped()) return false;
+        const batch = await api.claim(server, token, [id], { signal: job.signal });
+        if (!batch?.claimed?.length) return false;
+        let submitted = false;
+        const timer = setInterval(() => api.heartbeat(server, token, { signal: job.signal }).catch(() => {}), 30000);
+        try {
+          job.check();
+          if (batch.claimed.length !== 1 || batch.claimed[0].id !== id) throw Error('Unexpected local lease.');
+          const outcome = await processBatch(server, token, batch, 'local', job.signal, local, job);
+          submitted = outcome.ok === 1;
+          return submitted;
+        } finally {
+          clearInterval(timer);
+          if (!submitted) {
+            try { await api.release(server, token, batch.claimed.map(t => t.id), 'Local job stopped', { timeoutMs: 5000 }); }
+            catch { log('Local lease release unconfirmed; awaiting expiry.'); }
+          }
+        }
+      });
+      if (once) return result;
+    } else if (once) return false;
+    for (let i = 0; i < 30 && !stopped(); i++) await sleep(1000);
+  }
+}
+
+export async function connect({ server, engine, signal, once = false, config, local } = {}) {
   const cfg = config || loadConfig();
   server = server || cfg.server;
   let token = cfg.token;
+  if ((engine || process.env.COFFEESTAIN_ENGINE) === 'local') {
+    return localLoop(server, token, local || cfg.local, signal, once);
+  }
 
   if (!token) {
     const res = await enroll(server, { signal });

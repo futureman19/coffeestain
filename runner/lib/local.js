@@ -1,0 +1,89 @@
+import { request } from 'node:http';
+import { performance } from 'node:perf_hooks';
+
+export function address({ base = 'http://127.0.0.1:11434', endpoint = '/api/chat' }) {
+  if (!/^http:\/\/127\.0\.0\.1(?::\d{1,5})?\/?$/.test(base) || !/^\/[\w-]+(?:\/[\w-]+)*$/.test(endpoint)) {
+    throw Error('Local inference requires HTTP on 127.0.0.1 and a plain endpoint path.');
+  }
+  const port = Number(base.replace(/\/$/, '').split(':')[2] ?? 80);
+  if (port < 1 || port > 65535) throw Error('Use a valid port on 127.0.0.1.');
+  return { port, endpoint };
+}
+
+// No proxy, redirects, ambient headers, model pulls or provider credentials.
+async function exchange(local, path, body, signal, onLine) {
+  signal.throwIfAborted();
+  const { port } = address(local);
+  const req = request({ hostname: '127.0.0.1', port, path, signal, agent: false,
+    method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' } });
+  try {
+    const res = await new Promise((resolve, reject) => {
+      req.on('error', reject).once('response', resolve);
+      req.end(body && JSON.stringify(body));
+    });
+    if (res.statusCode !== 200) throw Error(`Local inference returned HTTP ${res.statusCode}.`);
+    res.setEncoding('utf8');
+    let buf = '', size = 0;
+    for await (const chunk of res) {
+      size += chunk.length;
+      if (size > 8_000_000) throw Error('Local response exceeded the size limit.');
+      buf += chunk;
+      if (onLine) {
+        const lines = buf.split('\n'); buf = lines.pop();
+        for (const line of lines) if (line.trim()) onLine(JSON.parse(line));
+      }
+    }
+    if (!onLine) return JSON.parse(buf);
+    if (buf.trim()) onLine(JSON.parse(buf));
+  } catch (e) {
+    signal.throwIfAborted();
+    if (e.code) throw Error('Cannot reach the local model server on 127.0.0.1.');
+    if (e instanceof SyntaxError) throw Error('Invalid local model response.');
+    throw e;
+  } finally { req.destroy(); }
+}
+
+export async function inspectModel(local, signal) {
+  const { model } = local;
+  const { models } = await exchange(local, '/api/tags', null, signal);
+  const installed = models?.find(m => m.name === model || m.name === `${model}:latest`);
+  if (!Number.isSafeInteger(installed?.size) || installed.size <= 0) throw Error('Select an installed local model with a known size.');
+  if (installed.size > local.disk * 1e9) throw Error('Model exceeds the disk cap.');
+  const info = await exchange(local, '/api/show', { model }, signal);
+  if (info.remote_model || info.remote_host || installed.remote_model || installed.remote_host || info.details?.format !== 'gguf') {
+    throw Error('Only local GGUF weights are allowed, not cloud models.');
+  }
+  return installed.size;
+}
+
+export async function runLocal(prompt, { local, signal, timeoutMs, job } = {}) {
+  if (!job) {
+    const { withJob } = await import('./controls.js');
+    return withJob(local, signal, timeoutMs, active => runLocal(prompt, { local, job: active }));
+  }
+  job.check();
+  const instruction = 'Return only complete <contribution id="..."> blocks for the requested ticket IDs. Use plain single-file HTML and only the bridge SDK (/sdk.js). End with DONE on its own line. No Markdown.';
+  const result = await chat(local, `${instruction}\n\n${prompt}`, job.signal);
+  job.check();
+  return { ...result, ...job.metrics() };
+}
+
+async function chat(local, prompt, signal) {
+  const start = performance.now();
+  let stdout = '', firstMs = null, done = false;
+  await exchange(local, address(local).endpoint, {
+    model: local.model, stream: true, keep_alive: 0, think: false,
+    options: { num_gpu: local.layers, num_thread: local.threads, num_ctx: 8192, num_predict: 4096 },
+    messages: [{ role: 'user', content: prompt }],
+  }, signal, part => {
+    if (part.error || done) throw Error('Local generation failed.');
+    const text = part.message?.content;
+    if (typeof text === 'string' && text) {
+      firstMs ??= Math.round(performance.now() - start);
+      stdout += text;
+    }
+    done = part.done === true;
+  });
+  if (!done || !stdout.trim()) throw Error('Local generation returned no complete response.');
+  return { stdout, stderr: '', exitCode: 0, firstMs };
+}
