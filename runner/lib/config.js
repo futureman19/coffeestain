@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 export const DEFAULT_SERVER = 'https://www.coffeestain.app';
 
-function dir() {
+export function dir() {
   const d = process.env.COFFEESTAIN_HOME || join(homedir(), '.coffeestain');
   mkdirSync(d, { recursive: true });
   return d;

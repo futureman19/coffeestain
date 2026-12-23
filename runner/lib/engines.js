@@ -114,6 +114,10 @@ function mockWidget(id) {
 
 /** Unified run: dispatch to mock or a real CLI. */
 export async function runEngine(engine, prompt, opts) {
+  if (engine === 'local') {
+    const { runLocal } = await import('./local.js');
+    return runLocal(prompt, opts);
+  }
   if (engine === 'mock') return runMock(prompt);
   return runCli(engine, prompt, opts);
 }
