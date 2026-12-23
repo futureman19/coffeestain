@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brew Timer</title>
+    <script src="/sdk.js"></script>
+    <script type="application/json" id="tokens">
+        {
+            "accent": "#c8842a",
+            "done_label": "bloom",
+            "ring_track": "rgba(200,132,42,0.18)",
+            "duration_seconds": 240
+        }
+    </script>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #121212;
+        }
+        .timer {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: conic-gradient(var(--accent) 0deg var(--accent) calc(var(--percent) * 1deg), var(--ring_track) calc(var(--percent) * 1deg) 360deg);
+        }
+        .center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            color: #fff;
+        }
+        .controls {
+            display: flex;
+            justify-content: center;
+            margin-top: 20px;
+        }
+        .controls button {
+            margin: 0 10px;
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        .pulse {
+            animation: pulse 0.5s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="timer" id="timer">
+        <div class="center" id="center"></div>
+    </div>
+    <div class="controls">
+        <button id="startPause">Start</button>
+        <button id="reset">Reset</button>
+    </div>
+
+    <script>
+        const tokens = JSON.parse(document.getElementById('tokens').textContent);
+        const timerElement = document.getElementById('timer');
+        const centerElement = document.getElementById('center');
+        const startPauseButton = document.getElementById('startPause');
+        const resetButton = document.getElementById('reset');
+
+        let remaining = tokens.duration_seconds;
+        let running = false;
+        let intervalId;
+
+        function render() {
+            const percent = (remaining / tokens.duration_seconds) * 360;
+            timerElement.style.setProperty('--percent', percent);
+            centerElement.textContent = remaining > 0 ? `${Math.floor(remaining / 60)}:${remaining % 60 < 10 ? '0' : ''}${remaining % 60}` : tokens.done_label;
+            startPauseButton.textContent = running ? 'Pause' : 'Start';
+            if (remaining === 0 && !document.body.classList.contains('pulse') && !window.matchMedia('(prefers-reduced-motion)').matches) {
+                document.body.classList.add('pulse');
+                setTimeout(() => document.body.classList.remove('pulse'), 1000);
+                setTimeout(() => document.body.classList.add('pulse'), 2000);
+                setTimeout(() => document.body.classList.remove('pulse'), 3000);
+            }
+        }
+
+        function startPause() {
+            running = !running;
+            if (running) {
+                intervalId = setInterval(() => {
+                    if (remaining > 0) {
+                        remaining--;
+                        render();
+                        __stain.saveState({ remaining, running });
+                    } else {
+                        clearInterval(intervalId);
+                        running = false;
+                        __stain.saveState({ remaining, running });
+                        __stain.log('info', 'brew complete');
+                    }
+                }, 1000);
+            } else {
+                clearInterval(intervalId);
+                __stain.saveState({ remaining, running });
+            }
+        }
+
+        function reset() {
+            remaining = tokens.duration_seconds;
+            running = false;
+            clearInterval(intervalId);
+            render();
+            __stain.saveState({ remaining, running });
+        }
+
+        __stain.onTheme(({ theme, tokens }) => {
+            document.body.style.setProperty('--accent', tokens.accent);
+            document.body.style.setProperty('--ring_track', tokens.ring_track);
+        });
+
+        __stain.onState((state) => {
+            if (state) {
+                remaining = state.remaining;
+                running = state.running;
+                render();
+            }
+        });
+
+        __stain.loadState();
+
+        startPauseButton.addEventListener('click', startPause);
+        resetButton.addEventListener('click', reset);
+
+        render();
+    </script>
+</body>
+</html>
