@@ -223,6 +223,26 @@ test('repair only the first failed stage and stop on the first complete pass', a
   assert.ok(record(4).minutes.total >= record(4).minutes.generation);
 });
 
+test('benchmark records a consecutive duplicate as a failed attempt without retesting it', async t => {
+  const rows = [];
+  const { home, local, calls } = await fixture(t, (_, res) =>
+    res.end(JSON.stringify({ message: { content: reply }, done: true })));
+  const pass = async () => ({ pass: true });
+  const gates = { ast: pass, sandbox: pass, probe: async () => ({ pass: false, failures: ['Show the ring.'] }) };
+  const out = join(home, 'plateau');
+  const result = await runEngine('local', 'TICKET A · test', {
+    local, feedback: { out, gates, stopOnRepeat: true, onRecord: row => rows.push(row) },
+  });
+  assert.equal(result.exitCode, 1);
+  assert.equal(calls.filter(path => path === '/api/chat').length, 2);
+  assert.deepEqual(rows.map(r => r.category), ['probe', 'plateau']);
+  assert.match(rows[0].sha256, /^[a-f0-9]{64}$/);
+  assert.equal(rows[0].sha256, rows[1].sha256);
+  assert.equal(rows[1].plateaued, true);
+  assert.deepEqual(rows[1].results, []);
+  assert.equal(readFileSync(join(out, '2', 'reply.txt'), 'utf8'), reply);
+});
+
 test('probe infrastructure failure stops without model repair', async t => {
   const { home, local, calls } = await fixture(t, (_, res) =>
     res.end(JSON.stringify({ message: { content: reply }, done: true })));
