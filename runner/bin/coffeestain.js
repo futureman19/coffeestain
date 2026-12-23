@@ -39,7 +39,7 @@ try {
     if (!prompt.trim()) throw Error('Provide a batch prompt via stdin or --file.');
     const out = getFlag('out');
     if (!out && flags.has('--attempts')) throw Error('Provide --out with --attempts.');
-    const feedback = out ? { out, attempts: Number(getFlag('attempts') ?? 4) } : undefined;
+    const feedback = out ? { out, attempts: flags.has('--attempts') ? Number(getFlag('attempts')) : undefined } : undefined;
     const { stdout, stderr, exitCode, ...metrics } = await runEngine('local', prompt, { local, feedback, signal: signal.signal });
     process.exitCode = exitCode;
     process.stdout.write(stdout);

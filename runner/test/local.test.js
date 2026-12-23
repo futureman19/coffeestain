@@ -124,7 +124,7 @@ test('pause, resume, abort and revoke only owned files', async t => {
 });
 
 for (const [name, failures, attempts, expected] of [
-  ['first pass', 0, undefined, 1], ['repair', 1, 4, 2], ['default cap', 9, undefined, 4], ['hard cap', 9, 6, 6],
+  ['first pass', 0, undefined, 1], ['repair', 1, 4, 2], ['default cap', 9, undefined, 6], ['hard cap', 9, 8, 8],
 ]) test(`local feedback: ${name}`, async t => {
   const turns = [];
   const { home, local } = await fixture(t, (_, res, data) => {
@@ -132,9 +132,13 @@ for (const [name, failures, attempts, expected] of [
     res.end(JSON.stringify({ message: { content: reply }, done: true }));
   });
   const out = join(home, 'results');
-  const gates = async file => {
-    assert.equal(readFileSync(file, 'utf8'), '<html>test</html>');
-    return { ast: { pass: true }, sandbox: { pass: turns.length > failures, handshake: false, exceptions: ['missing SDK'] } };
+  const gates = {
+    ast: async file => {
+      assert.equal(readFileSync(file, 'utf8'), '<html>test</html>');
+      return { pass: true };
+    },
+    sandbox: async () => ({ pass: turns.length > failures, handshake: false, exceptions: ['missing SDK'] }),
+    probe: async () => ({ pass: true, failures: [] }),
   };
   const prompt = 'TICKET A · original';
   const result = await runEngine('local', prompt, { local, feedback: { out, attempts, gates } });
@@ -153,7 +157,7 @@ for (const [name, failures, attempts, expected] of [
 
 test('reject excessive attempts before chat', async t => {
   const { home, local, calls } = await fixture(t, (_, res) => res.end(JSON.stringify({ message: { content: reply }, done: true })));
-  await assert.rejects(runEngine('local', 'TICKET A · test', { local, feedback: { attempts: 7, out: home } }), /attempts/);
+  await assert.rejects(runEngine('local', 'TICKET A · test', { local, feedback: { attempts: 9, out: home } }), /attempts/);
   assert.ok(!calls.includes('/api/chat'));
 });
 
@@ -166,10 +170,11 @@ test('checks every block, feeds back only failed AST diagnostics and refuses wro
     res.end(JSON.stringify({ message: { content }, done: true }));
   });
   let count = 0;
-  const gates = async () => ({
-    ast: { pass: ++count !== 2, violations: [{ rule: 'no-inline-handlers' }] },
-    sandbox: { pass: true, exceptions: ['unrelated'] },
-  });
+  const gates = {
+    ast: async () => ({ pass: ++count !== 2, violations: [{ rule: 'no-inline-handlers' }] }),
+    sandbox: async () => assert.fail('failed scan or invalid batch'),
+    probe: async () => assert.fail('failed scan or invalid batch'),
+  };
   const result = await runEngine('local', 'TICKET A · first\nTICKET B · second', {
     local, feedback: { out: join(home, 'artifacts'), attempts: 2, gates },
   });
@@ -182,4 +187,49 @@ test('checks every block, feeds back only failed AST diagnostics and refuses wro
 test('feedback flags must not be silently ignored by local-config', async t => {
   await fixture(t);
   assert.notEqual(cli('local-config', '--model', 'tiny', '--layers', '0', '--threads', '2', '--disk', '3', '--ram', '8', '--idle', 'false', '--out', 'ignored').status, 0);
+});
+
+test('repair only the first failed stage and stop on the first complete pass', async t => {
+  const turns = [], order = [];
+  const { home, local } = await fixture(t, (_, res, data) => {
+    turns.push(data.messages);
+    res.end(JSON.stringify({ message: { content: reply }, done: true }));
+  });
+  const stage = (name, failAt, details) => async (_, id) => {
+    assert.equal(id, 'A');
+    order.push(name);
+    return { pass: turns.length !== failAt, ...details };
+  };
+  const gates = {
+    ast: stage('ast', 1, { violations: ['scan issue'] }),
+    sandbox: stage('sandbox', 2, { exceptions: ['startup issue'] }),
+    probe: stage('probe', 3, { failures: ['Show the ring.', 'Update the time.'] }),
+  };
+  const out = join(home, 'ordered');
+  const result = await runEngine('local', 'TICKET A · test', { local, feedback: { out, gates } });
+  assert.equal(result.exitCode, 0);
+  assert.equal(turns.length, 4);
+  assert.equal(order.join(' '), 'ast ast sandbox ast sandbox probe ast sandbox probe');
+  assert.match(turns[1].at(-1).content, /scan issue/);
+  assert.doesNotMatch(turns[2].at(-1).content, /scan issue|Show the ring/);
+  assert.match(turns[2].at(-1).content, /startup issue/);
+  assert.match(turns[3].at(-1).content, /^A: Show the ring\.\nUpdate the time\.\nfix only this/);
+  assert.doesNotMatch(turns[3].at(-1).content, /scan issue|startup issue/);
+  const record = n => JSON.parse(readFileSync(join(out, String(n), 'result.json')));
+  assert.equal(record(1).results[0].sandbox, null);
+  assert.equal(record(2).results[0].probe, null);
+  assert.equal(record(3).category, 'probe');
+  assert.ok(record(4).memory.runnerRssBytes > 0);
+  assert.ok(record(4).minutes.total >= record(4).minutes.generation);
+});
+
+test('probe infrastructure failure stops without model repair', async t => {
+  const { home, local, calls } = await fixture(t, (_, res) =>
+    res.end(JSON.stringify({ message: { content: reply }, done: true })));
+  const pass = async () => ({ pass: true });
+  const gates = { ast: pass, sandbox: pass, probe: async () => { throw Error('probe unavailable'); } };
+  await assert.rejects(runEngine('local', 'TICKET A · test', {
+    local, feedback: { out: join(home, 'infra'), gates },
+  }), /probe unavailable/);
+  assert.equal(calls.filter(path => path === '/api/chat').length, 1);
 });
