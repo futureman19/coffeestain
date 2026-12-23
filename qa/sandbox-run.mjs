@@ -7,7 +7,7 @@
  * host harness, drives headless Chromium over raw CDP, and asserts:
  *   - no uncaught exceptions / console errors inside the widget (OOPIF session)
  *   - no network egress attempts (only the document + /sdk.js may load)
- *   - the bridge handshake completes (stain:ready -> theme forwarded)
+ *   - the bridge handshake completes (REQUEST_THEME -> THEME_RESPONSE)
  * Captures a screenshot + JSON report into qa/reports/.
  *
  * Usage: node sandbox-run.mjs <widget.html> [--name label] [--port 4399] [--cdp 9334]
@@ -15,7 +15,7 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, dirname, basename } from 'node:path';
+import { join, dirname, basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -28,7 +28,7 @@ const PORT = Number(flag('port', 4399));
 const CDP = Number(flag('cdp', 9334));
 const HARNESS = `http://localhost:${PORT}`;
 const WIDGET_ORIGIN = `http://127.0.0.1:${PORT + 1}`;
-const REPORTS = join(HERE, 'reports');
+const REPORTS = process.env.QA_REPORTS || join(HERE, 'reports');
 mkdirSync(REPORTS, { recursive: true });
 
 function findChrome() {
@@ -61,8 +61,9 @@ async function getWsUrl() {
   throw new Error('headless browser CDP not ready');
 }
 
-async function main() {
-  if (!WIDGET || !existsSync(WIDGET)) { console.error('widget file not found:', WIDGET); process.exit(2); }
+export async function sandbox({ drive, reduced = false, name = NAME, widget = WIDGET } = {}) {
+  const WIDGET = widget, NAME = name;
+  if (!WIDGET || !existsSync(WIDGET)) throw Error('widget file not found: ' + WIDGET);
   const chrome = findChrome();
   const udir = join(HERE, '.chrome-profile-' + CDP);
   const server = spawn(process.execPath, [join(HERE, 'harness-server.mjs'), WIDGET, String(PORT)], { stdio: 'ignore' });
@@ -81,6 +82,7 @@ async function main() {
 
   try {
     await sleep(1200); // let harness server bind
+    if (server.exitCode !== null || browser.exitCode !== null) throw Error('Harness or browser failed to start');
     const ws = new WebSocket(await getWsUrl());
     let id = 0; const pending = new Map(); const listeners = [];
     ws.onmessage = (ev) => {
@@ -88,36 +90,61 @@ async function main() {
       if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
       for (const fn of listeners) fn(m);
     };
-    await new Promise((r) => (ws.onopen = r));
-    const send = (method, params = {}, sessionId) => new Promise((resolve) => {
-      const mid = ++id; pending.set(mid, resolve);
+    await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(Error('CDP unavailable')); });
+    const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+      const mid = ++id;
+      const deadline = setTimeout(() => {
+        pending.delete(mid);
+        reject(Error(`CDP timeout: ${method}`));
+      }, 10000);
+      pending.set(mid, value => { clearTimeout(deadline); resolve(value); });
       ws.send(JSON.stringify({ id: mid, method, params, sessionId }));
     });
 
-    const { result } = await send('Target.createTarget', { url: `${HARNESS}/harness.html` });
+    const { result } = await send('Target.createTarget', { url: 'about:blank' });
     const targetId = result.targetId;
     harnessSession = (await send('Target.attachToTarget', { targetId, flatten: true })).result.sessionId;
     await send('Runtime.enable', {}, harnessSession);
+    await send('Network.enable', {}, harnessSession);
     await send('Page.enable', {}, harnessSession);
-    // Auto-attach to the cross-origin (opaque) widget iframe -> its own session.
-    await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }, harnessSession);
-
+    let setupError;
+    const command = async (method, params, session) => {
+      const res = await send(method, params, session);
+      if (res.error) throw Error(res.error.message);
+      return res.result;
+    };
+    const evaluate = async (expression, session = widgetSession) => {
+      const { result, exceptionDetails } = await command('Runtime.evaluate', {
+        expression, returnByValue: true, timeout: 3000,
+      }, session);
+      if (exceptionDetails) throw Error(exceptionDetails.exception?.description || exceptionDetails.text);
+      return result.value;
+    };
+    const host = expression => evaluate(expression, harnessSession);
     listeners.push(async (m) => {
       if (m.method === 'Target.attachedToTarget' && m.sessionId === harnessSession) {
         const child = m.params.sessionId;
-        const url = m.params.targetInfo?.url || '';
-        if (url.includes('/candidate/')) {
-          widgetSession = child;
-          await send('Runtime.enable', {}, child);
-          await send('Network.enable', {}, child);
-          await send('Log.enable', {}, child);
-          await send('Runtime.runIfWaitingForDebugger', {}, child);
-        } else {
-          await send('Runtime.runIfWaitingForDebugger', {}, child);
-        }
+        // The URL can still be empty at attach time. The host owns one frame.
+        try {
+          if (m.params.targetInfo.type === 'iframe') {
+            widgetSession = child;
+            for (const domain of ['Network', 'Runtime', 'Log', 'Page']) {
+              await command(`${domain}.enable`, {}, child);
+            }
+            if (reduced) await command('Emulation.setEmulatedMedia', {
+              features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+            }, child);
+          }
+          await command('Runtime.runIfWaitingForDebugger', {}, child);
+        } catch (error) { setupError = error; }
         return;
       }
       const sid = m.sessionId;
+      // The initial iframe Document request originates in the parent session.
+      if (sid === harnessSession && m.method === 'Network.requestWillBeSent' &&
+          m.params.type === 'Document' && m.params.request.url.startsWith(WIDGET_ORIGIN + '/')) {
+        requests.push(m.params.request.url);
+      }
       if (sid !== widgetSession) return; // only judge the widget, not the harness
       if (m.method === 'Runtime.exceptionThrown') {
         const d = m.params.exceptionDetails;
@@ -131,19 +158,34 @@ async function main() {
       }
     });
 
-    await sleep(6000); // load + handshake + probes settle
+    // Auto-attach to the cross-origin (opaque) widget iframe -> its own session.
+    await command('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }, harnessSession);
+
+    await command('Page.navigate', { url: `${HARNESS}/harness.html` }, harnessSession);
+    for (let i = 0; i < 120; i++) {
+      if (setupError) throw setupError;
+      if (widgetSession && await host('window.__qa?.loaded')) break;
+      await sleep(50);
+    }
+    if (!widgetSession || !await host('window.__qa?.loaded')) throw Error('No monitored widget load');
+    if (drive) {
+      await sleep(100);
+      await drive({ evaluate, host, sleep, input: params => command('Input.dispatchMouseEvent', params, harnessSession) });
+    } else await sleep(6000);
+    if (setupError) throw setupError;
 
     const qaRes = await send('Runtime.evaluate', { expression: 'JSON.stringify(window.__qa)', returnByValue: true }, harnessSession);
     const qa = JSON.parse(qaRes.result?.result?.value || '{}');
     const shot = await send('Page.captureScreenshot', { format: 'png' }, harnessSession);
-    const shotPath = join(REPORTS, `${NAME}.png`);
+    const reports = process.env.QA_REPORTS || REPORTS;
+    const shotPath = join(reports, `${NAME}.png`);
     if (shot.result?.data) writeFileSync(shotPath, Buffer.from(shot.result.data, 'base64'));
 
     // egress = any http(s) request leaving the harness origin (data:/blob: are CSP-allowed)
     const egress = requests.filter((u) => /^https?:/i.test(u) && !u.startsWith(WIDGET_ORIGIN));
     const internal = requests.filter((u) => u.startsWith(WIDGET_ORIGIN));
     const handshake = !!(qa.ready && qa.themeSent);
-    const pass = exceptions.length === 0 && consoleErrors.length === 0 && logErrors.length === 0
+    const pass = !!widgetSession && exceptions.length === 0 && consoleErrors.length === 0 && logErrors.length === 0
       && egress.length === 0 && handshake;
 
     const report = {
@@ -154,16 +196,19 @@ async function main() {
       screenshot: shot.result?.data ? shotPath : null,
       timestamp: new Date().toISOString(),
     };
-    writeFileSync(join(REPORTS, `${NAME}.json`), JSON.stringify(report, null, 2));
-    console.log(JSON.stringify(report, null, 2));
+    writeFileSync(join(reports, `${NAME}.json`), JSON.stringify(report, null, 2));
+
     await send('Target.closeTarget', { targetId });
     ws.close();
+    return report;
+  } finally {
+    process.off('exit', cleanup);
     cleanup();
-    process.exit(pass ? 0 : 1);
-  } catch (e) {
-    console.error('sandbox gate error:', e);
-    cleanup();
-    process.exit(2);
   }
 }
-main();
+if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  sandbox().then(report => {
+    console.log(JSON.stringify(report, null, 2));
+    process.exit(report.pass ? 0 : 1);
+  }).catch(e => { console.error('sandbox gate error:', e); process.exit(2); });
+}

@@ -14,7 +14,6 @@ iframe{width:340px;height:220px;border:1px solid #3a2c1c;border-radius:12px;back
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)))
     .map((b) => b.toString(16).padStart(2, '0')).join('');
   const slot = document.getElementById('slot');
-  slot.src = WIDGET_ORIGIN + '/candidate/index.html#n=' + nonce;
   const THEME = 'dark';
   const TOKENS = { '--accent': '#c8842a', '--green': '#7fb069', '--bg': '#171009', '--surface': '#241a10' };
   window.__qa = { ready: false, themeSent: false, messages: 0, logs: [] };
@@ -46,5 +45,7 @@ iframe{width:340px;height:220px;border:1px solid #3a2c1c;border-radius:12px;back
       send({ type: 'STATE_RESPONSE', payload: { state: state.get('slot') ?? null } }, d.ref);
     }
   });
+  slot.addEventListener('load', () => { window.__qa.loaded = true; });
+  slot.src = WIDGET_ORIGIN + '/candidate/index.html#n=' + nonce;
 </script>
 </body></html>

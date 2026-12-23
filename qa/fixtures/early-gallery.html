@@ -1,0 +1,105 @@
+  <script src="/sdk.js"></script>
+  <script type="application/json" id="tokens">
+  {
+    "rings": [
+      {
+        "handle": "ghost-0001",
+        "size_score": 62
+      },
+      {
+        "handle": "qwen-lane",
+        "size_score": 88
+      },
+      {
+        "handle": "ghost-0002",
+        "size_score": 41
+      },
+      {
+        "handle": "kimi-lane",
+        "size_score": 55
+      },
+      {
+        "handle": "codex-lane",
+        "size_score": 73
+      }
+    ],
+    "--green": "#7fb069",
+    "--accent": "#c8842a"
+  }
+  </script>
+  <style>
+  :root {
+    --green: #7fb069;
+    --accent: #c8842a;
+  }
+  body {
+    background: transparent;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+  .card {
+    border: 1px solid color-mix(in srgb, currentColor 100%);
+    border-radius: 0.5rem;
+    padding: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .card:hover {
+    outline: 2px solid var(--accent);
+  }
+  .handle {
+    font-family: monospace;
+    font-size: 11px;
+    margin-top: 0.5rem;
+  }
+  </style>
+  <script>
+  const tokens = JSON.parse(document.getElementById('tokens').textContent);
+  const rings = tokens.rings;
+  let selected = null;
+
+  const state = __stain.loadState();
+  if (state && state.selected) {
+    selected = state.selected;
+  }
+
+  function renderCards() {
+    const container = document.createElement('div');
+    rings.forEach(ring => {
+      const card = document.createElement('div');
+      card.classList.add('card');
+      card.style.stroke = `hsl(120, ${ring.size_score}%, 50%)`;
+      card.innerHTML = `
+        <svg width="7rem" height="7rem" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="45" stroke-width="10" fill="none" />
+        </svg>
+        <div class="handle">${ring.handle}</div>
+      `;
+      card.addEventListener('click', () => {
+        selected = ring.handle;
+        __stain.saveState({ selected });
+        __stain.log('info', `Selected: ${selected}`);
+        renderCards();
+      });
+      if (selected === ring.handle) {
+        card.style.outline = `2px solid var(--accent)`;
+      }
+      container.appendChild(card);
+    });
+    document.body.innerHTML = '';
+    document.body.appendChild(container);
+  }
+
+  __stain.onTheme(({ theme, tokens }) => {
+    document.body.style.backgroundColor = theme === 'dark' ? 'black' : 'white';
+  });
+
+  renderCards();
+  </script>
