@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync, copyFileSync, unlinkSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { freemem } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { parseReply } from './envelope.js';
@@ -10,7 +10,7 @@ const qa = fileURLToPath(new URL('../../qa/', import.meta.url));
 async function gate(script, ...args) {
   let text, status = 0;
   try {
-    text = (await promisify(execFile)(process.execPath, [join(qa, script), ...args], { timeout: 60000 })).stdout;
+    text = (await promisify(execFile)(process.execPath, [join(qa, script), ...args], { timeout: 90000, env: { ...process.env, QA_REPORTS: dirname(args[0]) } })).stdout;
   } catch (err) {
     if (err.code !== 1 || !err.stdout) throw Error(`${script} unavailable; check qa dependencies, ports and Chrome.`);
     text = err.stdout;
@@ -22,25 +22,18 @@ async function gate(script, ...args) {
   return report;
 }
 
-export async function runGates(file) {
-  const ast = await gate('ast-scan.mjs', file);
-  const name = randomUUID();
-  const sandbox = await gate('sandbox-run.mjs', file, '--name', name);
-  for (const ext of ['json', 'png']) {
-    if (ext === 'png' && !sandbox.screenshot) continue;
-    const src = join(qa, 'reports', `${name}.${ext}`);
-    const dest = `${file}.${ext}`;
-    copyFileSync(src, dest);
-    unlinkSync(src);
-    if (ext === 'png') sandbox.screenshot = dest;
-  }
-  return { ast, sandbox };
-}
+const defaults = {
+  ast: file => gate('ast-scan.mjs', file),
+  sandbox: file => gate('sandbox-run.mjs', file, '--name', 'block-' + basename(file)),
+  probe: (file, id) => gate('../runner/lib/probe.mjs', file, id),
+};
+const stages = Object.keys(defaults);
 
-function diagnostics({ id, ast, sandbox }) {
+function diagnostics({ id, ast, sandbox, probe }) {
   const errors = [];
   if (!ast.pass) errors.push(`AST: ${JSON.stringify(ast.violations)}. Avoid inline handlers and onName = assignments; use addEventListener or SDK callbacks.`);
-  if (!sandbox.pass) {
+  if (probe) return `${id}: ${probe.failures.join('\n')}`;
+  if (sandbox && !sandbox.pass) {
     const { handshake, exceptions, consoleErrors, logErrors, egress_attempts } = sandbox;
     errors.push(`Sandbox: ${JSON.stringify({ handshake, exceptions, consoleErrors, logErrors, egress_attempts })}`);
     if (!handshake) errors.push('Load <script src="/sdk.js"></script> before widget code for the theme handshake.');
@@ -48,8 +41,8 @@ function diagnostics({ id, ast, sandbox }) {
   return errors.length ? `${id}: ${errors.join('\n').slice(0, 1500)}` : '';
 }
 
-export async function retry(prompt, generate, { out, attempts = 4, gates = runGates }, job) {
-  if (!Number.isInteger(attempts) || attempts < 1 || attempts > 6) throw Error('Use --attempts 1 through 6.');
+export async function retry(prompt, generate, { out, attempts = 6, gates = defaults }, job) {
+  if (!Number.isInteger(attempts) || attempts < 1 || attempts > 8) throw Error('Use --attempts 1 through 8.');
   const wanted = Array.from(prompt.matchAll(/^(?:═+ )?TICKET (\S+) ·/gm), m => m[1]);
   if (!wanted.length || wanted.length > 5) throw Error('Expected a server batch prompt with 1–5 tickets.');
   const history = [];
@@ -61,6 +54,10 @@ export async function retry(prompt, generate, { out, attempts = 4, gates = runGa
     mkdirSync(dir, { mode: 0o700 }); // Never overwrite a prior run.
     const start = Date.now();
     const record = { attempt: n, start, category: 'infrastructure', results: [] };
+    const initialFree = freemem();
+    let peakHostGrowthBytes = 0;
+    const sample = () => { peakHostGrowthBytes = Math.max(peakHostGrowthBytes, initialFree - freemem()); };
+    const timer = setInterval(sample, 200);
     try {
       const reply = await generate(history);
       record.end = Date.now();
@@ -74,18 +71,40 @@ export async function retry(prompt, generate, { out, attempts = 4, gates = runGa
         job.check();
         const file = join(dir, `${index}.html`);
         writeFileSync(file, body);
-        record.results.push({ id, ...await gates(file) });
+        record.results.push({ id, file, ast: null, sandbox: null, probe: null });
+      }
+      // Check the whole batch at each stage before advancing any block.
+      record.category = valid ? 'pass' : 'envelope';
+      for (const stage of stages) {
+        for (const result of record.results) {
+          if (stage === 'probe' && !wanted.includes(result.id)) continue;
+          job.check();
+          result[stage] = await gates[stage](result.file, result.id);
+        }
+        if (!valid) break;
+        if (record.results.some(r => !r[stage].pass)) {
+          record.category = stage;
+          break;
+        }
       }
       job.check();
-      const failures = ['ast', 'sandbox'].filter(key => record.results.some(r => !r[key].pass));
-      if (!valid) failures.unshift('envelope');
-      record.category = failures.join('+') || 'pass';
-      if (!failures.length || n === attempts) return { ...reply, exitCode: failures.length ? 1 : 0, attempts: n, out: root };
-      const errors = record.results.map(diagnostics).filter(Boolean);
-      if (!valid) errors.unshift(`Return exactly one complete contribution per ID (${wanted.join(', ')}) then DONE on its own line.`);
+      const passed = record.category === 'pass';
+      if (passed || n === attempts) return { ...reply, exitCode: passed ? 0 : 1, attempts: n, out: root };
+      const errors = valid ? record.results.filter(r => !r[record.category].pass).map(diagnostics)
+        : [`Return exactly one complete contribution per ID (${wanted.join(', ')}) then DONE on its own line.`];
       record.feedback = `${errors.join('\n')}\nfix only this and return the complete block again. Return all requested blocks, then DONE.`;
+      // Keep the original spec and latest complete repair pair within the local context.
+      history.length = 0;
       history.push({ role: 'assistant', content: reply.stdout }, { role: 'user', content: record.feedback });
+    } catch (error) {
+      record.category = 'infrastructure';
+      throw error;
     } finally {
+      clearInterval(timer);
+      sample();
+      record.memory = { peakHostGrowthBytes, runnerRssBytes: process.memoryUsage().rss };
+      record.minutes = { first: record.firstMs == null ? null : record.firstMs / 60000,
+        generation: record.elapsedMs == null ? null : record.elapsedMs / 60000, total: (Date.now() - start) / 60000 };
       writeFileSync(join(dir, 'result.json'), JSON.stringify(record, null, 2));
     }
   }
