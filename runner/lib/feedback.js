@@ -1,3 +1,4 @@
+import { oneRepair } from './coaching.js';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { freemem } from 'node:os';
@@ -42,12 +43,14 @@ function diagnostics({ id, ast, sandbox, probe }) {
   return errors.length ? `${id}: ${errors.join('\n').slice(0, 1500)}` : '';
 }
 
-export async function retry(prompt, generate, { out, attempts = 6, gates = defaults, stopOnRepeat = false, onRecord }, job) {
+export async function retry(prompt, generate, { out, attempts = 6, gates = defaults, coach, stopOnRepeat = false, onRecord }, job) {
   if (!Number.isInteger(attempts) || attempts < 1 || attempts > 8) throw Error('Use --attempts 1 through 8.');
   const wanted = Array.from(prompt.matchAll(/^(?:═+ )?TICKET (\S+) ·/gm), m => m[1]);
   if (!wanted.length || wanted.length > 5) throw Error('Expected a server batch prompt with 1–5 tickets.');
   const history = [];
-  let previous;
+  if (coach && !['A', 'B', 'A+B'].includes(coach)) throw Error('Choose A, B or A+B.');
+  const priority = coach === 'A' || coach === 'A+B';
+  const seen = new Set();
   const root = resolve(out);
   mkdirSync(root, { recursive: true, mode: 0o700 });
   for (let n = 1; n <= attempts; n++) {
@@ -67,8 +70,8 @@ export async function retry(prompt, generate, { out, attempts = 6, gates = defau
       record.elapsedMs = record.end - start;
       writeFileSync(join(dir, 'reply.txt'), reply.stdout);
       record.sha256 = createHash('sha256').update(reply.stdout).digest('hex');
-      record.plateaued = stopOnRepeat && previous === record.sha256;
-      previous = record.sha256;
+      record.plateaued = (stopOnRepeat || !!coach) && seen.has(record.sha256);
+      seen.add(record.sha256);
       if (record.plateaued) {
         record.category = 'plateau';
         return { ...reply, exitCode: 1, attempts: n, out: root };
@@ -88,7 +91,9 @@ export async function retry(prompt, generate, { out, attempts = 6, gates = defau
         for (const result of record.results) {
           if (stage === 'probe' && !wanted.includes(result.id)) continue;
           job.check();
-          result[stage] = await gates[stage](result.file, result.id);
+          result[stage] = priority && stage === 'probe' && gates === defaults
+            ? await gate('../runner/lib/probe.mjs', result.file, result.id, '--observe')
+            : await gates[stage](result.file, result.id);
         }
         if (!valid) break;
         if (record.results.some(r => !r[stage].pass)) {
@@ -99,7 +104,9 @@ export async function retry(prompt, generate, { out, attempts = 6, gates = defau
       job.check();
       const passed = record.category === 'pass';
       if (passed || n === attempts) return { ...reply, exitCode: passed ? 0 : 1, attempts: n, out: root };
-      const errors = valid ? record.results.filter(r => !r[record.category].pass).map(diagnostics)
+      const failed = record.results.filter(r => r[record.category]?.pass === false);
+      if (priority) failed.sort((a, b) => wanted.indexOf(a.id) - wanted.indexOf(b.id));
+      const errors = valid ? (priority ? [oneRepair(failed[0])] : failed.map(diagnostics))
         : [`Return exactly one complete contribution per ID (${wanted.join(', ')}) then DONE on its own line.`];
       record.feedback = `${errors.join('\n')}\nfix only this and return the complete block again. Return all requested blocks, then DONE.`;
       // Keep the original spec and latest complete repair pair within the local context.

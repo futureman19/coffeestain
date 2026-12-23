@@ -1,3 +1,4 @@
+import { guide } from './coaching.js';
 import { request } from 'node:http';
 import { performance } from 'node:perf_hooks';
 
@@ -63,7 +64,8 @@ export async function runLocal(prompt, { local, signal, timeoutMs, feedback, job
   }
   job.check();
   const instruction = 'Return only complete <contribution id="..."> blocks for the requested ticket IDs. Use plain single-file HTML and only the bridge SDK (/sdk.js). End with DONE on its own line. No Markdown.';
-  const generate = history => chat(local, `${instruction}\n\n${prompt}`, job.signal, history);
+  const prefix = ['B', 'A+B'].includes(feedback?.coach) ? `${instruction}\n${guide}` : instruction;
+  const generate = history => chat(local, `${prefix}\n\n${prompt}`, job.signal, history);
   const result = feedback ? await (await import('./feedback.js')).retry(prompt, generate, feedback, job) : await generate([]);
   job.check();
   return { ...result, ...job.metrics() };

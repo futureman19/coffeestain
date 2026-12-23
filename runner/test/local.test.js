@@ -253,3 +253,59 @@ test('probe infrastructure failure stops without model repair', async t => {
   }), /probe unavailable/);
   assert.equal(calls.filter(path => path === '/api/chat').length, 1);
 });
+for (const coach of ['A', 'B', 'A+B']) {
+  test(`local coaching ${coach} keeps the ticket intact and stops at the first repeat`, async t => {
+    const turns = [];
+    const { home, local } = await fixture(t, (_, res, { messages }) => {
+      turns.push(messages);
+      res.end(JSON.stringify({ message: { content: turns.length === 2 ? reply.replace('test', 'edit') : reply }, done: true }));
+    });
+    const pass = async () => ({ pass: true });
+    const gates = { ast: pass, sandbox: pass, probe: async () => ({ pass: false,
+      checks: [{ ok: true }, { ok: false }], observed: 'seconds=239, paint=false',
+      failures: ['Draw a ring.', 'Change the accent.'] }) };
+    const prompt = 'TICKET A · original\n';
+    const result = await runEngine('local', prompt, { local, feedback: { coach, gates, out: join(home, coach) } });
+    const text = turns[0][0].content;
+    assert.ok(text.endsWith(prompt));
+    assert.equal(text.includes('shape, not content'), coach.includes('B'));
+    if (coach.includes('B')) {
+      for (const word of ['onTheme', 'requestTheme', 'onState', 'loadState', 'Promise', 'saveState', 'log(', 'DONE']) assert.ok(text.includes(word));
+    }
+    const fix = turns[1].at(-1).content;
+    assert.match(fix, /Draw a ring/);
+    assert.equal(fix.includes('Change the accent'), !coach.includes('A'));
+    if (coach.includes('A')) assert.match(fix, /Observed: seconds=239, paint=false.*Expected: Draw a ring/);
+    assert.equal(result.attempts, 3);
+    assert.equal(result.exitCode, 1);
+  });
+}
+
+test('coaching is opt-in for local runs with an evidence directory only', () => {
+  assert.match(cli('local', '--coach', 'B', '--model', 'tiny', '--layers', '0', '--threads', '2',
+    '--ram', '8', '--disk', '3', '--idle', 'false').stderr, /Provide --out/);
+  assert.notEqual(cli('local-config', '--coach', 'A').status, 0);
+});
+
+test('priority gives one repair across the batch and moves on when it passes', async t => {
+  const turns = [];
+  const { home, local } = await fixture(t, (_, res, { messages }) => {
+    turns.push(messages);
+    const content = ['B', 'A'].map(id => `<contribution id="${id}">${turns.length}</contribution>`).join('\n');
+    res.end(JSON.stringify({ message: { content: content + '\nDONE' }, done: true }));
+  });
+  const pass = async () => ({ pass: true });
+  const gates = {
+    ast: async () => turns.length === 1 ? { pass: false, violations: [{ rule: 'no-inline-handlers' }, { rule: 'other' }] } : pass(),
+    sandbox: async () => turns.length === 2 ? { pass: false, handshake: false } : pass(),
+    probe: pass,
+  };
+  const result = await runEngine('local', 'TICKET A · test\nTICKET B · test', {
+    local, feedback: { coach: 'A', gates, out: join(home, 'batch') },
+  });
+  assert.equal(result.exitCode, 0);
+  assert.match(turns[1].at(-1).content, /^A: Observed: .*no-inline-handlers.*Expected: Use addEventListener/);
+  assert.doesNotMatch(turns[1].at(-1).content, /other|B:/);
+  assert.match(turns[2].at(-1).content, /^A: Observed: theme handshake=false.*Expected: Load/);
+  assert.doesNotMatch(turns[2].at(-1).content, /no-inline-handlers|B:/);
+});
