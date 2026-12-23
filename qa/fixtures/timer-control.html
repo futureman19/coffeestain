@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8">
+<script src="/sdk.js"></script>
+<script type="application/json" id="tokens">{"duration_seconds":240,"done_label":"bloom"}</script>
+<style>
+body{text-align:center;margin:0}svg{display:block;margin:auto;width:140px}
+circle{fill:none;stroke:var(--ink,orange);stroke-width:4;stroke-dasharray:100;transition:stroke-dashoffset 1s linear}
+text{font:16px monospace;text-anchor:middle;fill:var(--ink,orange)}
+@keyframes end{50%{opacity:.5}}
+@media(prefers-reduced-motion:no-preference){.done{animation:end .5s 2}}
+</style>
+<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" pathLength="100"/><text x="50" y="55"></text></svg>
+<button>Start</button><button>Reset</button>
+<script>
+const [toggle,reset]=document.querySelectorAll('button');
+const ring=document.querySelector('circle');
+const {duration_seconds:duration,done_label:done}=JSON.parse(document.getElementById('tokens').textContent);
+let remaining=duration,running=false,interval;
+function draw(){
+  toggle.textContent=running?'Pause':'Start';
+  document.querySelector('text').textContent=remaining?Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):done;
+  ring.style.strokeDashoffset=100*(1-remaining/duration);
+  ring.classList.toggle('done',remaining===0);
+}
+function update(){
+  clearInterval(interval);
+  draw();
+  __stain.saveState({remaining,running});
+  if(running)interval=setInterval(()=>{
+    if(--remaining===0){running=false;__stain.log('info','brew complete')}
+    update();
+  },1000);
+}
+toggle.addEventListener('click',()=>{running=!running;update()});
+reset.addEventListener('click',()=>{remaining=duration;running=false;update()});
+__stain.onTheme(t=>document.body.style.setProperty('--ink',t.tokens['--accent']));
+__stain.onState(s=>{if(s){remaining=s.remaining;running=s.running;update()}});
+draw();__stain.loadState();
+</script>
