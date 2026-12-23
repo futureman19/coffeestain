@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { runEngine, detectEngines } from '../lib/engines.js';
 import { parseReply } from '../lib/envelope.js';
@@ -121,4 +121,65 @@ test('pause, resume, abort and revoke only owned files', async t => {
   assert.equal(result.status, 0);
   assert.match(result.stdout, /donor-model.gguf/);
   assert.ok(!loadConfig().token && !existsSync(owned) && existsSync(other));
+});
+
+for (const [name, failures, attempts, expected] of [
+  ['first pass', 0, undefined, 1], ['repair', 1, 4, 2], ['default cap', 9, undefined, 4], ['hard cap', 9, 6, 6],
+]) test(`local feedback: ${name}`, async t => {
+  const turns = [];
+  const { home, local } = await fixture(t, (_, res, data) => {
+    turns.push(data.messages);
+    res.end(JSON.stringify({ message: { content: reply }, done: true }));
+  });
+  const out = join(home, 'results');
+  const gates = async file => {
+    assert.equal(readFileSync(file, 'utf8'), '<html>test</html>');
+    return { ast: { pass: true }, sandbox: { pass: turns.length > failures, handshake: false, exceptions: ['missing SDK'] } };
+  };
+  const prompt = 'TICKET A · original';
+  const result = await runEngine('local', prompt, { local, feedback: { out, attempts, gates } });
+  assert.equal(result.exitCode, failures >= expected ? 1 : 0);
+  assert.equal(turns.length, expected);
+  assert.ok(turns[0][0].content.endsWith(prompt));
+  if (expected > 1) {
+    assert.deepEqual(turns[1][0], turns[0][0]);
+    assert.deepEqual(turns[1][1], { role: 'assistant', content: reply });
+    assert.match(turns[1][2].content, /missing SDK/);
+    assert.match(turns[1][2].content, /fix only this and return the complete block again/);
+  }
+  assert.equal(readFileSync(join(out, '1', 'reply.txt'), 'utf8'), reply);
+  assert.equal(JSON.parse(readFileSync(join(out, '1', 'result.json'))).category, failures ? 'sandbox' : 'pass');
+});
+
+test('reject excessive attempts before chat', async t => {
+  const { home, local, calls } = await fixture(t, (_, res) => res.end(JSON.stringify({ message: { content: reply }, done: true })));
+  await assert.rejects(runEngine('local', 'TICKET A · test', { local, feedback: { attempts: 7, out: home } }), /attempts/);
+  assert.ok(!calls.includes('/api/chat'));
+});
+
+test('checks every block, feeds back only failed AST diagnostics and refuses wrong IDs', async t => {
+  const turns = [];
+  const { home, local } = await fixture(t, (_, res, data) => {
+    turns.push(data.messages);
+    const second = turns.length === 1 ? 'B' : 'C';
+    const content = reply.replace('DONE', reply.replace('id="A"', `id="${second}"`));
+    res.end(JSON.stringify({ message: { content }, done: true }));
+  });
+  let count = 0;
+  const gates = async () => ({
+    ast: { pass: ++count !== 2, violations: [{ rule: 'no-inline-handlers' }] },
+    sandbox: { pass: true, exceptions: ['unrelated'] },
+  });
+  const result = await runEngine('local', 'TICKET A · first\nTICKET B · second', {
+    local, feedback: { out: join(home, 'artifacts'), attempts: 2, gates },
+  });
+  assert.equal(count, 4);
+  assert.match(turns[1][2].content, /B: AST: .*no-inline-handlers/);
+  assert.doesNotMatch(turns[1][2].content, /unrelated/);
+  assert.equal(result.exitCode, 1);
+});
+
+test('feedback flags must not be silently ignored by local-config', async t => {
+  await fixture(t);
+  assert.notEqual(cli('local-config', '--model', 'tiny', '--layers', '0', '--threads', '2', '--disk', '3', '--ram', '8', '--idle', 'false', '--out', 'ignored').status, 0);
 });

@@ -34,10 +34,14 @@ try {
     const { options } = await import('../lib/controls.js');
     const { runEngine } = await import('../lib/engines.js');
     const { readFileSync } = await import('node:fs');
-    const local = options(argv.slice(1), loadConfig().local);
+    const local = options(argv.slice(1), loadConfig().local, true);
     const prompt = readFileSync(getFlag('file') || 0, 'utf8');
     if (!prompt.trim()) throw Error('Provide a batch prompt via stdin or --file.');
-    const { stdout, stderr, exitCode, ...metrics } = await runEngine('local', prompt, { local, signal: signal.signal });
+    const out = getFlag('out');
+    if (!out && flags.has('--attempts')) throw Error('Provide --out with --attempts.');
+    const feedback = out ? { out, attempts: Number(getFlag('attempts') ?? 4) } : undefined;
+    const { stdout, stderr, exitCode, ...metrics } = await runEngine('local', prompt, { local, feedback, signal: signal.signal });
+    process.exitCode = exitCode;
     process.stdout.write(stdout);
     console.error(JSON.stringify(metrics));
   } else if (cmd === 'local-config') {

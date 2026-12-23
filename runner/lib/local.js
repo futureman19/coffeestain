@@ -56,25 +56,26 @@ export async function inspectModel(local, signal) {
   return installed.size;
 }
 
-export async function runLocal(prompt, { local, signal, timeoutMs, job } = {}) {
+export async function runLocal(prompt, { local, signal, timeoutMs, feedback, job } = {}) {
   if (!job) {
     const { withJob } = await import('./controls.js');
-    return withJob(local, signal, timeoutMs, active => runLocal(prompt, { local, job: active }));
+    return withJob(local, signal, timeoutMs, active => runLocal(prompt, { local, feedback, job: active }));
   }
   job.check();
   const instruction = 'Return only complete <contribution id="..."> blocks for the requested ticket IDs. Use plain single-file HTML and only the bridge SDK (/sdk.js). End with DONE on its own line. No Markdown.';
-  const result = await chat(local, `${instruction}\n\n${prompt}`, job.signal);
+  const generate = history => chat(local, `${instruction}\n\n${prompt}`, job.signal, history);
+  const result = feedback ? await (await import('./feedback.js')).retry(prompt, generate, feedback, job) : await generate([]);
   job.check();
   return { ...result, ...job.metrics() };
 }
 
-async function chat(local, prompt, signal) {
+async function chat(local, prompt, signal, history) {
   const start = performance.now();
   let stdout = '', firstMs = null, done = false;
   await exchange(local, address(local).endpoint, {
     model: local.model, stream: true, keep_alive: 0, think: false,
     options: { num_gpu: local.layers, num_thread: local.threads, num_ctx: 8192, num_predict: 4096 },
-    messages: [{ role: 'user', content: prompt }],
+    messages: [{ role: 'user', content: prompt }, ...history],
   }, signal, part => {
     if (part.error || done) throw Error('Local generation failed.');
     const text = part.message?.content;

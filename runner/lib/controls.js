@@ -25,7 +25,7 @@ export function validate(local = {}) {
   return local;
 }
 
-export function options(args, saved) {
+export function options(args, saved, allowFeedback = false) {
   const local = { ...saved };
   for (let i = 0; i < args.length; i++) {
     const key = args[i].slice(2);
@@ -33,6 +33,7 @@ export function options(args, saved) {
     const value = args[++i];
     if (!value || value.startsWith('--')) throw Error(`Missing --${key} value.`);
     if (['engine', 'file'].includes(key)) continue;
+    if (allowFeedback && ['attempts', 'out'].includes(key)) continue;
     if (['ram','disk','threads','layers'].includes(key)) local[key] = /^\d+$/.test(value) ? Number(value) : NaN;
     else if (key === 'idle') local.idle = value === 'true' ? true : value === 'false' ? false : undefined;
     else if (['model','base','endpoint','schedule'].includes(key)) local[key] = value;
