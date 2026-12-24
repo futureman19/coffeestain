@@ -43,6 +43,21 @@ async function fixture(t, chat) {
   return { home, calls, local: { ...caps, base: `http://127.0.0.1:${server.address().port}` } };
 }
 
+test('single edit uses only the supplied prompt and preserves the first chunk', async t => {
+  const { runEdit } = await import('../lib/local.js');
+  let sent;
+  const { local } = await fixture(t, (_, res, data) => {
+    sent = data;
+    res.write(JSON.stringify({message:{content:reply.slice(0,5)}})+'\n');
+    res.end(JSON.stringify({message:{content:reply.slice(5)},done:true}));
+  });
+  const result = await runEdit('single defect', local, 5000);
+  assert.equal(result.stdout, reply);
+  assert.deepEqual(sent.messages,[{role:'user',content:'single defect'}]);
+  assert.equal(sent.options.temperature,0);
+  assert.equal(sent.keep_alive,0);
+});
+
 test('explicit local dispatch streams complete blocks, never forwards credentials', async t => {
   let request;
   const { local } = await fixture(t, (req, res, data) => {
