@@ -37,7 +37,7 @@ function gate(script, args, log) {
   if (![0,1].includes(run.status) || !run.stdout) throw Error(run.stderr || `Failed ${script}`);
   return run.status === 0;
 }
-async function attempt({local,base,report,observed,target,dir,previous=[],timeoutMs}) {
+export async function attempt({local,base,report,observed,target,dir,previous=[],timeoutMs}, generate = runEdit) {
   if (stop(previous)) throw Error('Attempt limit reached');
   const {id,checks} = json(report);
   score(checks,target,checks);
@@ -47,7 +47,7 @@ async function attempt({local,base,report,observed,target,dir,previous=[],timeou
   const prompt = promptFor(id,observed,target,readFileSync(base,'utf8'));
   writeFileSync(path('prompt.txt'),prompt);
   const start = performance.now();
-  const {stdout,firstMs} = await runEdit(prompt,local,timeoutMs);
+  const {stdout,firstMs} = await generate(prompt,local,timeoutMs);
   const generationMs = performance.now()-start;
   writeFileSync(path('reply.txt'),stdout);
   const hash = createHash('sha256').update(stdout).digest('hex');
