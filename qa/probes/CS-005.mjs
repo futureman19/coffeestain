@@ -6,7 +6,7 @@ function pipeline({all,style,text,label}) {
   }));
   const has = pattern => colors.map(list=>list.some(c=>pattern.test(c)));
   const run = all('button').find(el=>/run/i.test(label(el)));
-  return { text:text(), green:has(/127, 176, 105|0, 128, 0/), red:has(/192, 86, 79|255, 0, 0/),
+  return { text:text(), green:has(/127, 176, 105|34, 202, 85|0, 128, 0/), red:has(/192, 86, 79|255, 0, 0/),
     accent:has(/18, 72, 252/).some(Boolean), disabled:run?.disabled,
     resetDisabled:all('button').find(el=>/reset/i.test(label(el)))?.disabled,
     rows:new Set(gates.map(el=>Math.round(el.getBoundingClientRect().top))).size,

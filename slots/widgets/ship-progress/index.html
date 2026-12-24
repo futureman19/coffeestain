@@ -13,14 +13,15 @@
   .dial { width: min(62vw, 168px); height: auto; display: block; }
   .track { fill: none; stroke: var(--track, #c8842a); stroke-opacity: .3; stroke-width: 8; }
   .arc {
-    fill: none; stroke: var(--arc, #7fb069); stroke-width: 8; stroke-linecap: round;
+    fill: none; stroke: var(--track, #c8842a); stroke-width: 8; stroke-linecap: round;
     transform: rotate(-90deg); transform-origin: 50% 50%;
-    transition: stroke-dashoffset .8s ease-out;
   }
+  .arc.complete { stroke: var(--arc, #7fb069); }
+  .arc.animate { transition: stroke-dashoffset .8s ease-out; }
   .count { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 17px; fill: currentColor; text-anchor: middle; }
   .name  { font-size: 6.5px; letter-spacing: .18em; text-anchor: middle; fill: currentColor; opacity: .65; }
   .ready { font-size: 7px; letter-spacing: .14em; text-anchor: middle; fill: var(--arc, #7fb069); font-weight: 700; }
-  @media (prefers-reduced-motion: reduce) { .arc { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .arc.animate { transition: none; } }
 </style>
 </head>
 <body>
@@ -31,7 +32,7 @@
   <circle class="arc" id="arc" cx="50" cy="50" r="42"/>
   <text class="count" id="count" x="50" y="50" dy=".1em">0/12</text>
   <text class="name" id="name" x="50" y="66"></text>
-  <text class="ready" id="ready" x="50" y="79" hidden>READY TO SHIP</text>
+  <text class="ready" id="ready" x="50" y="79" display="none">READY TO SHIP</text>
 </svg>
 <script type="application/json" id="tokens">{"--accent":"#c8842a","--green":"#7fb069","merged":0,"target":12,"app_name":"coffeestain-front"}</script>
 <script src="/sdk.js"></script>
@@ -49,10 +50,16 @@
     const done = merged >= target;
     document.getElementById('count').textContent = merged + '/' + target;
     document.getElementById('name').textContent = String(appName || '').toUpperCase();
-    document.getElementById('ready').hidden = !done;
-    const paint = () => { arc.style.strokeDashoffset = C * (1 - Math.min(1, merged / target)); };
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { arc.style.transition = 'none'; paint(); }
-    else requestAnimationFrame(() => requestAnimationFrame(paint));
+    document.getElementById('ready').setAttribute('display', done ? 'inline' : 'none');
+    arc.classList.toggle('complete', done);
+    const paint = () => {
+      arc.style.strokeDashoffset = C * (1 - Math.min(1, merged / target));
+    };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) paint();
+    else requestAnimationFrame(() => requestAnimationFrame(() => {
+      arc.classList.add('animate');
+      paint();
+    }));
   }
 
   renderDial(cfg.merged, cfg.target, cfg.app_name);
