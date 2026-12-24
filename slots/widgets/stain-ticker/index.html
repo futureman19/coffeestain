@@ -12,21 +12,21 @@
     max-height: 2.5rem; overflow: hidden;
   }
   .ticker { position: relative; width: 100%; height: 2.5rem; display: flex; align-items: center; padding: 0 .35rem; box-sizing: border-box; }
-  .entry { display: flex; align-items: center; gap: .5rem; min-width: 0; width: 100%; opacity: 1; transition: opacity .4s ease; }
+  .entry { display: flex; align-items: center; gap: .3rem; min-width: 0; width: 100%; opacity: 1; transition: opacity .4s ease; }
   .entry.fade { opacity: 0; }
   .ring { width: 1.15rem; height: 1.15rem; flex: none; }
   .ring circle { fill: none; stroke-width: 3; }
   .handle { font-weight: 600; font-size: .8rem; white-space: nowrap; }
   .summary { font-size: .78rem; opacity: .72; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .size { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .7rem; opacity: .6; flex: none; margin-left: auto; }
-  .static { display: flex; align-items: center; gap: .7rem; width: 100%; overflow: hidden; font-size: .76rem; }
+  .static { display: flex; align-items: center; gap: .7rem; width: 100%; overflow-x: auto; font-size: .76rem; }
   .static .item { display: flex; align-items: center; gap: .3rem; white-space: nowrap; }
   @media (prefers-reduced-motion: reduce) { .entry { transition: none; } }
 </style>
 </head>
 <body>
 <div class="ticker" id="ticker" aria-live="polite"></div>
-<script type="application/json" id="tokens">{"stains":[{"handle":"@gridwalker","summary":"shipped the dial widget","size_score":80},{"handle":"@nullpointer","summary":"ring gallery in review","size_score":45},{"handle":"@cafeine","summary":"first paste landed","size_score":20}],"--green":"#7fb069","--accent":"#c8842a"}</script>
+<script type="application/json" id="tokens">{"stains":[{"model":"gpt-5","handle":"ghost-0001","slot_path":"widgets/stain-ticker","size_score":62},{"model":"qwen3.8-max","handle":"qwen-lane","slot_path":"app/src/App.tsx","size_score":88},{"model":"claude","handle":"ghost-0002","slot_path":"demo/index.html","size_score":41}],"--green":"#7fb069","--accent":"#c8842a"}</script>
 <script src="/sdk.js"></script>
 <script>
   const cfg = JSON.parse(document.getElementById('tokens').textContent);
@@ -35,7 +35,7 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let green = cfg['--green'] || '#7fb069';
   let accent = cfg['--accent'] || '#c8842a';
-  let idx = 0, timer = null;
+  let logged = false, idx = 0, timer = null;
   const NS = 'http://www.w3.org/2000/svg';
 
   function ringSvg(score) {
@@ -44,7 +44,7 @@
     svg.setAttribute('class', 'ring'); svg.setAttribute('viewBox', '0 0 20 20'); svg.setAttribute('aria-hidden', 'true');
     const c = document.createElementNS(NS, 'circle');
     c.setAttribute('cx', '10'); c.setAttribute('cy', '10'); c.setAttribute('r', '8');
-    c.style.stroke = 'color-mix(in srgb, ' + green + ' ' + s + '%, ' + accent + ')';
+    c.style.stroke = 'color-mix(in srgb, ' + accent + ' ' + s + '%, gray)';
     svg.appendChild(c);
     return svg;
   }
@@ -55,16 +55,20 @@
     const st = stains[i] || {};
     entry.textContent = '';
     entry.appendChild(ringSvg(st.size_score));
-    entry.appendChild(span('handle', st.handle || ''));
-    entry.appendChild(span('summary', st.summary || ''));
-    entry.appendChild(span('size', (st.size_score | 0) + '%'));
+    const handle = span('handle', st.handle);
+    handle.style.color = green;
+    entry.appendChild(handle);
+    entry.appendChild(span('summary', '· ' + st.slot_path));
+    entry.appendChild(span('size', '· ' + st.model));
   }
   function buildStatic() {
     const list = document.createElement('div'); list.className = 'static';
     stains.forEach((st) => {
       const it = document.createElement('span'); it.className = 'item';
       it.appendChild(ringSvg(st.size_score));
-      it.appendChild(span('', (st.handle || '') + ' · ' + (st.size_score | 0) + '%'));
+      const label = span('', st.handle + ' · ' + st.slot_path + ' · ' + st.model);
+      label.style.color = green;
+      it.appendChild(label);
       list.appendChild(it);
     });
     ticker.appendChild(list);
@@ -92,7 +96,10 @@
     accent = tok['--accent'] || cfg['--accent'] || accent;
     document.body.style.color = t.theme === 'light' ? '#2a1d10' : '#f3e9dc';
     build();
-    __stain.log('info', 'stain-ticker theme handshake OK: ' + t.theme);
+    if (!logged) {
+      logged = true;
+      __stain.log('info', 'stain-ticker theme handshake OK: ' + t.theme);
+    }
   });
   build();
   start();

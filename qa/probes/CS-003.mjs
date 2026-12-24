@@ -24,7 +24,7 @@ export default async function progress({visit,check,data}) {
     const start = await read(dial);
     await sleep(950);
     const end = await read(dial);
-    check(start.animating && Math.abs(start.offset-end.offset)>1 && near(end.offset,length/2), 'Animate the dash offset on load to the supplied fraction over 0.8 seconds.');
+    check(start.animating && start.offset > end.offset + 1 && near(end.offset,length/2), 'Animate the dash offset on load to the supplied fraction over 0.8 seconds.');
   },{tokens:{...data,merged:6,target:12}});
   await visit(async ({read,theme})=>{
     const d = await read(dial);

@@ -37,7 +37,7 @@
   const cfg = JSON.parse(document.getElementById('tokens').textContent);
   const rings = Array.isArray(cfg.rings) ? cfg.rings : [];
   const grid = document.getElementById('grid');
-  const selected = new Set();
+  let selected = null;
   const cards = new Map();
   const NS = 'http://www.w3.org/2000/svg';
   let green = cfg['--green'] || '#7fb069';
@@ -54,16 +54,17 @@
     return svg;
   }
   function applySelection() {
-    cards.forEach((b, id) => {
-      const on = selected.has(id);
+    cards.forEach((b, handle) => {
+      const on = selected === handle;
       b.classList.toggle('selected', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
-  function toggle(id) {
-    if (selected.has(id)) selected.delete(id); else selected.add(id);
+  function toggle(handle) {
+    selected = selected === handle ? null : handle;
     applySelection();
-    __stain.saveState({ selected: Array.from(selected) });
+    __stain.saveState({ selected });
+    __stain.log('info', 'Gallery selection saved');
   }
   function build() {
     grid.textContent = '';
@@ -76,19 +77,20 @@
       const h = document.createElement('span'); h.className = 'handle'; h.textContent = r.handle || '';
       const a = document.createElement('span'); a.className = 'app'; a.textContent = r.app_name || '';
       b.appendChild(h); b.appendChild(a);
-      b.addEventListener('click', () => toggle(r.id));
+      b.addEventListener('click', () => toggle(r.handle));
       grid.appendChild(b);
-      cards.set(r.id, b);
+      cards.set(r.handle, b);
     });
     applySelection();
   }
 
   __stain.onState((st) => {
-    if (st && Array.isArray(st.selected)) {
-      selected.clear();
-      st.selected.forEach((x) => selected.add(x));
-      applySelection();
-    }
+    // The previous gallery stored an ordered array of ticket IDs.
+    if (!st) return;
+    selected = Array.isArray(st.selected)
+      ? rings.find(r => r.id === st.selected.at(-1))?.handle ?? null
+      : st.selected;
+    applySelection();
   });
   __stain.onTheme((t) => {
     const tok = t.tokens || {};

@@ -35,6 +35,12 @@
   #badge{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.16em;padding:5px 12px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
   #badge.merged{border-color:var(--green);color:var(--green)}
   #badge.rejected{border-color:var(--red);color:var(--red)}
+  :root.light{--bg:#f4f3ef;--card:#fff;--ink:#211d19;--line:#d6cec2;--muted:#685f54}
+  @media (max-width:460px){
+    #gates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+    .gate{min-width:0;padding:6px;display:flex;flex-direction:column;overflow-wrap:anywhere}
+    .gate .st{margin-top:auto;padding-top:6px}
+  }
   @media (prefers-reduced-motion: reduce){.gate{transition:none}}
 </style>
 </head>
@@ -94,6 +100,8 @@
     function clearTimers() { timers.forEach(clearTimeout); timers = []; }
 
     function finish(ok) {
+      clearTimers();
+      resetBtn.disabled = false;
       running = false;
       runBtn.disabled = false;
       tamperBox.disabled = false;
@@ -106,9 +114,9 @@
       running = true;
       runBtn.disabled = true;
       tamperBox.disabled = true;
-      resetBtn.disabled = false;
+      resetBtn.disabled = true;
       var tampered = tamperBox.checked;
-      var failAt = 1; // sandbox gate bites the tampered contribution
+      var failAt = gates.findIndex(function (g) { return g.id === 'sandbox'; });
       setBadge('RUNNING', '');
       gates.forEach(function (_, i) { setSt(i, null, 'WAITING'); });
 
@@ -126,9 +134,6 @@
           else if (!reduced) gateEl(i + 1).classList.add('active');
         }, step * (i + 1)));
       });
-      if (reduced) {
-        // instant: apply final state synchronously-ish (timers at 0 still fire in order)
-      }
     }
 
     function reset() {
@@ -145,6 +150,8 @@
 
     if (window.__stain) {
       window.__stain.onTheme(function (t) {
+        document.documentElement.classList.toggle('light', t.theme === 'light');
+        if (t.tokens && t.tokens['--green']) document.documentElement.style.setProperty('--green', t.tokens['--green']);
         var a = t && t.tokens && t.tokens['--accent'];
         if (a) document.documentElement.style.setProperty('--accent', a);
         window.__stain.log('info', 'qa-gates ready: ' + gates.length + ' gates');
