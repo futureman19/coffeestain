@@ -12,7 +12,18 @@ export function address({ base = 'http://127.0.0.1:11434', endpoint = '/api/chat
 }
 
 // No proxy, redirects, ambient headers, model pulls or provider credentials.
-async function exchange(local, path, body, signal, onLine) {
+async function exchange(local, path, body, signal, onLine, sse = false) {
+  function line(value) {
+    if (!value.trim()) return;
+    if (!sse) return onLine(JSON.parse(value));
+    if (value.startsWith(':') || value.startsWith('event:')) return;
+    if (!value.startsWith('data:')) throw Error('Invalid local event.');
+    const data = value.slice(5).trim();
+    if (data === '[DONE]') return onLine(null);
+    const part = JSON.parse(data);
+    if (!part || typeof part !== 'object') throw Error('Invalid local event.');
+    onLine(part);
+  }
   signal.throwIfAborted();
   const { port } = address(local);
   const req = request({ hostname: '127.0.0.1', port, path, signal, agent: false,
@@ -31,11 +42,11 @@ async function exchange(local, path, body, signal, onLine) {
       buf += chunk;
       if (onLine) {
         const lines = buf.split('\n'); buf = lines.pop();
-        for (const line of lines) if (line.trim()) onLine(JSON.parse(line));
+        for (const value of lines) line(value);
       }
     }
     if (!onLine) return JSON.parse(buf);
-    if (buf.trim()) onLine(JSON.parse(buf));
+    line(buf);
   } catch (e) {
     signal.throwIfAborted();
     if (e.code) throw Error('Cannot reach the local model server on 127.0.0.1.');
@@ -63,7 +74,7 @@ export async function runLocal(prompt, { local, signal, timeoutMs, feedback, job
     return withJob(local, signal, timeoutMs, active => runLocal(prompt, { local, feedback, job: active }));
   }
   job.check();
-  const instruction = 'Return only complete <contribution id="..."> blocks for the requested ticket IDs. Use plain single-file HTML and only the bridge SDK (/sdk.js). End with DONE on its own line. No Markdown.';
+  const instruction = batchInstruction;
   const prefix = ['B', 'A+B'].includes(feedback?.coach) ? `${instruction}\n${guide}` : instruction;
   const generate = history => chat(local, `${prefix}\n\n${prompt}`, job.signal, history);
   const result = feedback ? await (await import('./feedback.js')).retry(prompt, generate, feedback, job) : await generate([]);
@@ -79,6 +90,35 @@ export async function runEdit(prompt, local, timeoutMs) {
     job.check();
     return result;
   });
+}
+
+
+const batchInstruction = 'Return only complete <contribution id="..."> blocks for the requested ticket IDs. Use plain single-file HTML and only the bridge SDK (/sdk.js). End with DONE on its own line. No Markdown.';
+
+// Offline only: a chat endpoint cannot attest to a local GGUF or enforce
+// donor resource limits. Never substitute this for inspectModel in connect.
+export async function compatible({ baseUrl, model }, prompt, signal, { history = [], batch = false, maxTokens = 4096 } = {}) {
+  const match = typeof baseUrl === 'string' && /^(http:\/\/127\.0\.0\.1(?::\d{1,5})?)((?:\/[\w-]+)*)\/?$/.exec(baseUrl);
+  if (!match || !model || /cloud/i.test(model)) throw Error('Expected a local model and loopback base URL.');
+  const local = { base: match[1], endpoint: `${match[2]}/chat/completions` };
+  const start = performance.now();
+  let firstMs = null, firstText = '', stdout = '', tokens = null, done = false, chunks = 0;
+  await exchange(local, local.endpoint, {
+    model, stream: true, stream_options: { include_usage: true }, max_tokens: maxTokens,
+    temperature: 0, chat_template_kwargs: { enable_thinking: false },
+    messages: [{ role: 'user', content: batch ? `${batchInstruction}\n\n${prompt}` : prompt }, ...history],
+  }, signal, part => {
+    if (done || part?.error) throw Error('Local generation failed.');
+    if (part === null) { done = true; return; }
+    if (part.usage) tokens = part.usage.completion_tokens;
+    const text = part.choices?.[0]?.delta?.content;
+    if (typeof text !== 'string' || !text) return;
+    if (!chunks++) { firstMs = performance.now() - start; firstText = text; }
+    stdout += text;
+  }, true);
+  if (!done || !stdout.trim()) throw Error('Incomplete local stream.');
+  const elapsedMs = performance.now() - start;
+  return { stdout, firstMs, firstText, chunks, tokens, elapsedMs };
 }
 
 async function chat(local, prompt, signal, history, sampling = {}) {
