@@ -71,12 +71,22 @@ export async function runLocal(prompt, { local, signal, timeoutMs, feedback, job
   return { ...result, ...job.metrics() };
 }
 
-async function chat(local, prompt, signal, history) {
+// Offline single-defect benchmark: no batch preamble or conversation history.
+export async function runEdit(prompt, local, timeoutMs) {
+  const { withJob } = await import('./controls.js');
+  return withJob(local, undefined, timeoutMs, async job => {
+    const result = await chat(local, prompt, job.signal, [], { temperature: 0 });
+    job.check();
+    return result;
+  });
+}
+
+async function chat(local, prompt, signal, history, sampling = {}) {
   const start = performance.now();
   let stdout = '', firstMs = null, done = false;
   await exchange(local, address(local).endpoint, {
     model: local.model, stream: true, keep_alive: 0, think: false,
-    options: { num_gpu: local.layers, num_thread: local.threads, num_ctx: 8192, num_predict: 4096 },
+    options: { num_gpu: local.layers, num_thread: local.threads, num_ctx: 8192, num_predict: 4096, ...sampling },
     messages: [{ role: 'user', content: prompt }, ...history],
   }, signal, part => {
     if (part.error || done) throw Error('Local generation failed.');
